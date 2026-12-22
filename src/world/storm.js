@@ -118,8 +118,8 @@ export function createStorm(q = {}) {
     hemi,
     sky,
     fogDensity,
-    exposure: 1.1,
-    bloom: { strength: 0.55, radius: 0.65, threshold: 0.62 },
+    exposure: 1.0,
+    bloom: { strength: 0.46, radius: 0.62, threshold: 0.68 },
     bounds: { x: 3800, zMin: -3800, zMax: 3000 },
     lightning: 0,
   };

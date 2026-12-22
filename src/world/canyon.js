@@ -62,7 +62,7 @@ export function createCanyon(q = {}) {
   scene.add(sky.group);
   const hemi = new THREE.HemisphereLight(0xd4e2ff, 0xb45a36, 0.78);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffe8c4, 3.1);
+  const sun = new THREE.DirectionalLight(0xffe8c4, 2.3);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.camera.near = 20;
@@ -103,8 +103,8 @@ export function createCanyon(q = {}) {
     hemi,
     sky,
     fogDensity,
-    exposure: 1.02,
-    bloom: { strength: 0.36, radius: 0.5, threshold: 0.84 },
+    exposure: 0.95,
+    bloom: { strength: 0.24, radius: 0.48, threshold: 0.9 },
     bounds: { x: 3800, zMin: -3800, zMax: 3800 },
   };
 
