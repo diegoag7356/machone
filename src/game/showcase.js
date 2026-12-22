@@ -52,15 +52,15 @@ export class Showcase {
     this.jet.group.quaternion.setFromEuler(_e);
     const cam = this.view.camera;
     const a = 0.8 + Math.sin(t * 0.11) * 0.55;
-    const R = 31;
-    cam.position.set(pos.x + Math.sin(a) * R, pos.y + 3.4 + Math.sin(t * 0.21) * 1.4, pos.z + Math.cos(a) * R);
-    cam.up.set(0, 1, 0);
-    // En pantallas anchas el menú ocupa la izquierda: desplazamos la mirada para que el caza quede a la derecha.
     const aspect = cam.aspect || 1.6;
+    const R = aspect > 1.15 ? 36 : 42;
+    cam.position.set(pos.x + Math.sin(a) * R, pos.y + 4.2 + Math.sin(t * 0.21) * 1.4, pos.z + Math.cos(a) * R);
+    cam.up.set(0, 1, 0);
+    // En pantallas anchas el menú ocupa la izquierda: desplazamos la mirada para que el caza quede a la derecha, entero.
     _d.copy(pos).sub(cam.position).normalize();
     _r.crossVectors(_d, UP).normalize();
-    const shift = aspect > 1.15 ? 9.5 : 0;
-    cam.lookAt(pos.x - _r.x * shift, pos.y + 0.6 + (aspect > 1.15 ? 1.2 : 0), pos.z - _r.z * shift);
+    const shift = aspect > 1.15 ? 11.5 : 0;
+    cam.lookAt(pos.x - _r.x * shift, pos.y + 0.4 + (aspect > 1.15 ? 0.4 : 0), pos.z - _r.z * shift);
     cam.fov = 50;
     cam.updateProjectionMatrix();
     this.world.update(dt, t + 30, cam, pos);
