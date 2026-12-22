@@ -23,6 +23,7 @@ export function drawHud(ctx, W, H, session, camera) {
   const st = p.state;
   const s = clamp(Math.min(W, H) / 760, 0.62, 1.15);
   const cockpitOn = session.cockpit.group.visible;
+  const touch = !!session.uiTouch || (typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   const time = session.time;
   const yaw = st.yaw;
 
@@ -181,7 +182,8 @@ export function drawHud(ctx, W, H, session, camera) {
 
   // ---------- Arriba derecha: estado ----------
   let rx = W - 100 * s;
-  let ry = topPad + (W < 700 ? 46 * s : 0);
+  // En táctil el botón de pausa ocupa la esquina superior derecha: bajamos el estado para no taparlo.
+  let ry = topPad + (touch ? 48 : 0) + (W < 700 ? 46 * s : 0);
   const hpPct = clamp(p.hp / p.maxHp, 0, 1);
   ctx.textAlign = 'right';
   ctx.font = `700 ${Math.round(16 * s)}px Rajdhani, Inter, sans-serif`;
@@ -217,7 +219,8 @@ export function drawHud(ctx, W, H, session, camera) {
   const R = 86 * s;
   const rcx = W - R - 18 * s;
   const rcy = H - R - 18 * s;
-  if (!cockpitOn) {
+  if (!cockpitOn && !touch) {
+    // En móvil el radar 2D se omite: en cabina ya está en el MFD y en persecución los botones táctiles ocupan esa esquina.
     ctx.save();
     ctx.beginPath();
     ctx.arc(rcx, rcy, R, 0, Math.PI * 2);
@@ -397,7 +400,7 @@ export function drawHud(ctx, W, H, session, camera) {
   }
 
   // ---------- Fijado / pérdida ----------
-  const lockY = cockpitOn ? H * 0.64 : H - 86 * s;
+  const lockY = cockpitOn ? H * 0.7 : H - 86 * s;
   if (p.alive && !session.isRace) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -426,7 +429,7 @@ export function drawHud(ctx, W, H, session, camera) {
   // ---------- Avisos ----------
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  let ny = cockpitOn ? H * 0.56 : H - 150 * s;
+  let ny = cockpitOn ? H * 0.77 : H - 150 * s;
   const now = session.time;
   for (let i = session.notices.length - 1; i >= 0; i--) {
     const n = session.notices[i];
@@ -465,7 +468,7 @@ export function drawHud(ctx, W, H, session, camera) {
     ctx.fillStyle = '#c9ffdd';
     ctx.fillText('POSTQUEMADOR AL MÁXIMO · ¡AGÁRRATE!', W / 2, H * 0.3 + 40 * s);
   }
-  if (p.alive && !cockpitOn) {
+  if (p.alive && !cockpitOn && !touch) {
     ctx.textAlign = 'left';
     ctx.fillStyle = 'rgba(190,215,225,0.5)';
     ctx.font = `600 ${Math.round(12 * s)}px Rajdhani, Inter, sans-serif`;
