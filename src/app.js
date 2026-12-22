@@ -94,6 +94,7 @@ const ALL_SCREENS = ['menu', 'campaign', 'quick', 'races', 'hangar', 'options', 
 
 function showScreen(name) {
   app.screen = name;
+  $('app').classList.toggle('in-play', name === 'play');
   for (const s of ALL_SCREENS) {
     const el = $(`screen-${s}`);
     if (el) el.classList.toggle('active', s === name);

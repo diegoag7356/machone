@@ -1336,3 +1336,26 @@ input[type='range'] {
     height: 68px;
   }
 }
+
+/* Aviso de girar el móvil en vertical durante el vuelo */
+#rotate-hint { display: none; }
+@media (orientation: portrait) and (pointer: coarse) {
+  #app.in-play #rotate-hint {
+    display: flex;
+    position: fixed;
+    left: 50%;
+    top: 58px;
+    transform: translateX(-50%);
+    z-index: 40;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(6, 20, 30, 0.82);
+    border: 1px solid rgba(109, 255, 166, 0.4);
+    color: #c9ffdd;
+    font: 600 12px/1.2 Rajdhani, Inter, sans-serif;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+}

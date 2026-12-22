@@ -81,7 +81,7 @@ export function courseSeed(code, mode) {
 }
 
 export function directLink(code, base) {
-  const url = new URL(base || 'https://machone.vercel.app/');
+  const url = new URL(base || 'https://machone-theta.vercel.app/');
   url.searchParams.set('sala', normalizeCode(code));
   return url.toString();
 }

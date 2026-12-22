@@ -84,4 +84,4 @@ Se usa Supabase Realtime con canales públicos `machone:room:<CÓDIGO>` (Broadca
 ## Publicación
 
 - Repositorio: https://github.com/diegoag7356/machone
-- Producción: https://machone.vercel.app
+- Producción: https://machone-theta.vercel.app (la URL `machone.vercel.app` es de otro proyecto; los enlaces de sala usan el dominio desde el que se abre el juego)
