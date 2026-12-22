@@ -1,0 +1,73 @@
+// Escena de fondo para los menús: el caza elegido volando con cámara orbitando.
+import * as THREE from 'three';
+import { getWorld } from '../world/index.js';
+import { buildJet } from './jetmodel.js';
+import { getAircraft } from './aircraft.js';
+
+export class Showcase {
+  constructor(view) {
+    this.view = view;
+    this.world = null;
+    this.jet = null;
+    this.mapKey = null;
+    this.planeId = null;
+    this.t = 0;
+    this.basePos = new THREE.Vector3(-150, 1215, 760);
+  }
+
+  show(mapKey, planeId, q) {
+    if (this.mapKey === mapKey && this.planeId === planeId && this.world) return;
+    this._removeJet();
+    this.mapKey = mapKey;
+    this.planeId = planeId;
+    this.world = getWorld(mapKey, q);
+    this.view.setWorld(this.world, q);
+    const def = getAircraft(planeId);
+    this.jet = buildJet(def, { enemy: false, roundel: def.visual.roundel === 'none' ? 'mx' : null });
+    this.jet.setAB(mapKey === 'nyc-noche' || mapKey === 'tormenta' ? 0.35 : 0.12);
+    this.jet.group.position.copy(this.basePos);
+    this.world.scene.add(this.jet.group);
+    this.t = 0;
+  }
+
+  _removeJet() {
+    if (this.jet && this.world) this.world.scene.remove(this.jet.group);
+    this.jet = null;
+    this.mapKey = null;
+    this.planeId = null;
+  }
+
+  stop() {
+    this._removeJet();
+    this.world = null;
+  }
+
+  update(dt) {
+    if (!this.jet || !this.world) return;
+    this.t += dt;
+    const t = this.t;
+    const pos = this.basePos;
+    this.jet.group.position.set(pos.x, pos.y + Math.sin(t * 0.4) * 1.6, pos.z);
+    _e.set(0.02 + Math.sin(t * 0.33) * 0.03, 0.07, Math.sin(t * 0.45) * 0.3, 'YXZ');
+    this.jet.group.quaternion.setFromEuler(_e);
+    const cam = this.view.camera;
+    const a = 0.8 + Math.sin(t * 0.11) * 0.55;
+    const R = 31;
+    cam.position.set(pos.x + Math.sin(a) * R, pos.y + 3.4 + Math.sin(t * 0.21) * 1.4, pos.z + Math.cos(a) * R);
+    cam.up.set(0, 1, 0);
+    // En pantallas anchas el menú ocupa la izquierda: desplazamos la mirada para que el caza quede a la derecha.
+    const aspect = cam.aspect || 1.6;
+    _d.copy(pos).sub(cam.position).normalize();
+    _r.crossVectors(_d, UP).normalize();
+    const shift = aspect > 1.15 ? 9.5 : 0;
+    cam.lookAt(pos.x - _r.x * shift, pos.y + 0.6 + (aspect > 1.15 ? 1.2 : 0), pos.z - _r.z * shift);
+    cam.fov = 50;
+    cam.updateProjectionMatrix();
+    this.world.update(dt, t + 30, cam, pos);
+  }
+}
+
+const _e = new THREE.Euler();
+const _d = new THREE.Vector3();
+const _r = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);

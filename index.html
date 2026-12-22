@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#06131f" />
+    <meta name="description" content="MachOne: combate de jets en el navegador. Campaña, carreras aéreas, cañón, y duelos online con amigos." />
+    <title>MachOne — Combate aéreo en el navegador</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <!-- Pantalla de carga -->
+    <div id="loading">
+      <div class="load-inner">
+        <div class="load-kicker">PROYECTO MACH ONE</div>
+        <h1 class="load-title">MACH ONE</h1>
+        <div class="load-bar"><i id="load-bar-fill"></i></div>
+        <p class="load-tip" id="load-tip">Calentando motores…</p>
+      </div>
+    </div>
+
+    <div id="app" class="hidden">
+      <canvas id="game"></canvas>
+      <canvas id="hud"></canvas>
+
+      <button id="btn-pause" class="icon-btn hidden" aria-label="Pausa">II</button>
+
+      <!-- Controles táctiles -->
+      <div id="touch" class="hidden">
+        <div id="stick" class="stick"><div id="stick-knob" class="stick-knob"></div></div>
+        <div class="tbtns">
+          <button class="tbtn ab" id="t-ab">POSTQ.</button>
+          <button class="tbtn view" id="t-view">VISTA</button>
+          <button class="tbtn flare" id="t-flare">BENG.</button>
+          <button class="tbtn misil" id="t-missile">MISIL</button>
+          <button class="tbtn fire" id="t-fire">FUEGO</button>
+        </div>
+      </div>
+
+      <!-- MENÚ PRINCIPAL -->
+      <section class="screen" id="screen-menu">
+        <div class="menu-wrap">
+          <header class="brand">
+            <div class="brand-kicker"><span class="dot"></span> COMBATE AÉREO · 12 CAZAS · ONLINE</div>
+            <h1 class="brand-title">MACH<span>ONE</span></h1>
+            <p class="brand-sub">Sube al caza, enciende el postquemador y domina el cielo. En el móvil o en el PC.</p>
+          </header>
+          <nav class="menu-list">
+            <button class="mbtn primary" data-go="campaign">
+              <span class="mbtn-num">01</span>
+              <span class="mbtn-txt"><b>CAMPAÑA</b><i>12 misiones entre Japón y Nueva York</i></span>
+              <span class="mbtn-arrow">→</span>
+            </button>
+            <button class="mbtn" data-go="quick">
+              <span class="mbtn-num">02</span>
+              <span class="mbtn-txt"><b>DUELO RÁPIDO</b><i>Elige zona y lía a tiros con los bots</i></span>
+              <span class="mbtn-arrow">→</span>
+            </button>
+            <button class="mbtn" data-go="races">
+              <span class="mbtn-num">03</span>
+              <span class="mbtn-txt"><b>CARRERAS</b><i>Puertas aéreas, cañón rojo y cañón nocturno</i></span>
+              <span class="mbtn-arrow">→</span>
+            </button>
+            <button class="mbtn" data-go="online">
+              <span class="mbtn-num">04</span>
+              <span class="mbtn-txt"><b>ONLINE CON AMIGOS</b><i>Salas de hasta 8 pilotos con código</i></span>
+              <span class="mbtn-arrow">→</span>
+            </button>
+            <button class="mbtn" data-go="hangar">
+              <span class="mbtn-num">05</span>
+              <span class="mbtn-txt"><b>HANGAR DE CAZAS</b><i>12 aviones con estadísticas distintas</i></span>
+              <span class="mbtn-arrow">→</span>
+            </button>
+            <button class="mbtn" data-go="options">
+              <span class="mbtn-num">06</span>
+              <span class="mbtn-txt"><b>OPCIONES</b><i>Piloto, sonido, calidad y controles</i></span>
+              <span class="mbtn-arrow">→</span>
+            </button>
+          </nav>
+          <footer class="menu-foot">
+            <span id="menu-pilot">Piloto: —</span>
+            <span id="menu-plane">Caza: —</span>
+            <span class="menu-hint">Hecho para jugar en clase 😉</span>
+          </footer>
+        </div>
+      </section>
+
+      <!-- CAMPAÑA -->
+      <section class="screen" id="screen-campaign">
+        <div class="panel-wrap">
+          <div class="sub-head">
+            <button class="back" data-go="menu">← Volver</button>
+            <div>
+              <h2>CAMPAÑA</h2>
+              <p>Doce misiones. Japón, Nueva York, tormenta y el cañón. Se desbloquean en orden.</p>
+            </div>
+            <div class="camp-progress"><b id="camp-done">0</b><span>/ 12 completadas</span></div>
+          </div>
+          <div id="mission-list" class="mission-list"></div>
+        </div>
+      </section>
+
+      <!-- DUELO RÁPIDO -->
+      <section class="screen" id="screen-quick">
+        <div class="panel-wrap">
+          <div class="sub-head">
+            <button class="back" data-go="menu">← Volver</button>
+            <div>
+              <h2>DUELO RÁPIDO</h2>
+              <p>Primero en llegar a 8 derribos o el que más tenga cuando acabe el tiempo.</p>
+            </div>
+          </div>
+          <div class="opt-grid">
+            <div class="opt-block">
+              <h3>Zona de combate</h3>
+              <div class="chips" id="quick-maps"></div>
+              <p class="opt-desc" id="quick-map-desc"></p>
+            </div>
+            <div class="opt-block">
+              <h3>Dificultad de los bots</h3>
+              <div class="chips" id="quick-skill"></div>
+            </div>
+            <div class="opt-block">
+              <h3>Rivales en el aire</h3>
+              <div class="chips" id="quick-enemies"></div>
+            </div>
+            <div class="opt-block">
+              <h3>Tu caza</h3>
+              <div class="plane-pick">
+                <button class="btn small" id="quick-plane-prev">←</button>
+                <div class="plane-pick-info"><b id="quick-plane-name">—</b><span id="quick-plane-role">—</span></div>
+                <button class="btn small" id="quick-plane-next">→</button>
+              </div>
+            </div>
+          </div>
+          <div class="launch-row">
+            <div class="launch-info" id="quick-info"></div>
+            <button class="btn primary big" id="quick-start">DESPEGAR →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- CARRERAS -->
+      <section class="screen" id="screen-races">
+        <div class="panel-wrap">
+          <div class="sub-head">
+            <button class="back" data-go="menu">← Volver</button>
+            <div>
+              <h2>CARRERAS</h2>
+              <p>Pasa todas las puertas en orden. Si te estrellas, vuelves a la última puerta con 3 segundos de penalización.</p>
+            </div>
+          </div>
+          <div class="opt-grid">
+            <div class="opt-block">
+              <h3>Circuito</h3>
+              <div class="chips" id="race-tracks"></div>
+              <p class="opt-desc" id="race-track-desc"></p>
+            </div>
+            <div class="opt-block">
+              <h3>Dificultad de los rivales</h3>
+              <div class="chips" id="race-skill"></div>
+            </div>
+            <div class="opt-block">
+              <h3>Rivales</h3>
+              <div class="chips" id="race-racers"></div>
+            </div>
+            <div class="opt-block">
+              <h3>Tu caza</h3>
+              <div class="plane-pick">
+                <button class="btn small" id="race-plane-prev">←</button>
+                <div class="plane-pick-info"><b id="race-plane-name">—</b><span id="race-plane-role">—</span></div>
+                <button class="btn small" id="race-plane-next">→</button>
+              </div>
+            </div>
+          </div>
+          <div class="launch-row">
+            <div class="launch-info" id="race-info"></div>
+            <button class="btn primary big" id="race-start">A PISTA →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- HANGAR -->
+      <section class="screen" id="screen-hangar">
+        <div class="panel-wrap">
+          <div class="sub-head">
+            <button class="back" data-go="menu">← Volver</button>
+            <div>
+              <h2>HANGAR</h2>
+              <p>Elige tu caza. Cada uno vuela distinto: velocidad, agilidad, blindaje, fuego y misiles.</p>
+            </div>
+          </div>
+          <div class="hangar-grid">
+            <div class="hangar-list" id="hangar-list"></div>
+            <div class="hangar-detail">
+              <div class="hangar-role" id="hangar-role">—</div>
+              <h3 id="hangar-name">—</h3>
+              <p id="hangar-desc">—</p>
+              <div class="stat-bars" id="hangar-stats"></div>
+              <div class="hangar-actions">
+                <button class="btn primary" id="hangar-select">USAR ESTE CAZA</button>
+                <span id="hangar-selected" class="tag">—</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- OPCIONES -->
+      <section class="screen" id="screen-options">
+        <div class="panel-wrap">
+          <div class="sub-head">
+            <button class="back" data-go="menu">← Volver</button>
+            <div>
+              <h2>OPCIONES</h2>
+              <p>Se guarda en este navegador. El sonido es opcional: puedes jugar en silencio.</p>
+            </div>
+          </div>
+          <div class="opts-grid">
+            <label class="field"><span>Indicativo</span><input id="opt-callsign" maxlength="14" placeholder="PILOTO" autocomplete="off" /></label>
+            <div class="field"><span>Sonido</span><button class="toggle" id="opt-sound">SÍ</button></div>
+            <div class="field"><span>Calidad gráfica</span><div class="chips" id="opt-quality"></div></div>
+            <div class="field"><span>Sensibilidad del ratón / táctil <b id="opt-sens-val">1.0</b></span><input id="opt-sens" type="range" min="0.4" max="2.2" step="0.1" /></div>
+            <div class="field"><span>Invertir arriba/abajo</span><button class="toggle" id="opt-invert">NO</button></div>
+          </div>
+          <div class="help-card">
+            <h3>CONTROLES</h3>
+            <div class="help-cols">
+              <div>
+                <h4>PC</h4>
+                <ul>
+                  <li><b>Ratón</b> — mueve la mira: atrás (tirar hacia ti) sube el morro, adelante baja, lados inclinan.</li>
+                  <li><b>Clic izquierdo / J</b> — cañón. <b>Clic derecho / X</b> — misil (con fijado).</li>
+                  <li><b>W S A D</b> o flechas — apoyo de cabeceo y alabeo. <b>Q E</b> — guiñada.</li>
+                  <li><b>Shift / Ctrl</b> — acelerador. <b>Espacio</b> — postquemador. <b>B</b> — aerofreno.</li>
+                  <li><b>F</b> — bengalas. <b>C / Tab</b> — cambiar objetivo. <b>V</b> — cabina / persecución.</li>
+                  <li><b>P / Esc</b> — pausa. <b>M</b> — silenciar.</li>
+                </ul>
+              </div>
+              <div>
+                <h4>MÓVIL</h4>
+                <ul>
+                  <li><b>Joystick izquierdo</b> — arriba sube el morro, lados inclinan el avión.</li>
+                  <li><b>FUEGO</b> — mantener para disparar el cañón.</li>
+                  <li><b>MISIL</b> — lanza un misil cuando suene el fijado.</li>
+                  <li><b>BENG.</b> — bengalas para despistar misiles.</li>
+                  <li><b>POSTQ.</b> — mantener para postquemador. <b>VISTA</b> — cambia de cámara.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ONLINE -->
+      <section class="screen" id="screen-online">
+        <div class="panel-wrap">
+          <div class="sub-head">
+            <button class="back" data-go="menu" id="online-back">← Volver</button>
+            <div>
+              <h2>ONLINE CON AMIGOS</h2>
+              <p>Salas de hasta 8 pilotos. Comparte el código o el enlace y cada uno juega en su pantalla.</p>
+            </div>
+          </div>
+
+          <div id="online-home">
+            <div class="opt-grid">
+              <div class="opt-block">
+                <h3>Tu indicativo</h3>
+                <input id="online-name" class="text-input" maxlength="14" placeholder="PILOTO" autocomplete="off" />
+              </div>
+              <div class="opt-block">
+                <h3>Modo de juego</h3>
+                <div class="chips" id="online-mode"></div>
+              </div>
+              <div class="opt-block" id="online-map-block">
+                <h3>Zona</h3>
+                <div class="chips" id="online-maps"></div>
+              </div>
+              <div class="opt-block">
+                <h3>Tu caza</h3>
+                <div class="plane-pick">
+                  <button class="btn small" id="online-plane-prev">←</button>
+                  <div class="plane-pick-info"><b id="online-plane-name">—</b><span id="online-plane-role">—</span></div>
+                  <button class="btn small" id="online-plane-next">→</button>
+                </div>
+              </div>
+            </div>
+            <div class="online-actions">
+              <button class="btn primary big" id="online-create">CREAR SALA</button>
+              <div class="join-row">
+                <input id="online-code" class="text-input code" maxlength="6" placeholder="CÓDIGO" autocomplete="off" spellcheck="false" />
+                <button class="btn big" id="online-join">UNIRSE</button>
+              </div>
+            </div>
+            <p class="online-msg" id="online-msg"></p>
+          </div>
+
+          <div id="online-lobby" class="hidden">
+            <div class="lobby-grid">
+              <div class="lobby-card code-card">
+                <span class="lobby-label">CÓDIGO DE SALA</span>
+                <div class="lobby-code" id="lobby-code">-----</div>
+                <div class="lobby-link-row">
+                  <input id="lobby-link" class="text-input" readonly />
+                  <button class="btn small" id="lobby-copy">COPIAR ENLACE</button>
+                </div>
+                <p class="lobby-hint" id="lobby-hint">Comparte el código o el enlace con tus amigos.</p>
+              </div>
+              <div class="lobby-card">
+                <span class="lobby-label">PILOTOS <b id="lobby-count">0/8</b></span>
+                <ul class="lobby-players" id="lobby-players"></ul>
+              </div>
+            </div>
+            <div class="lobby-settings" id="lobby-settings">
+              <div class="opt-block"><h3>Modo</h3><div class="chips" id="lobby-mode"></div></div>
+              <div class="opt-block" id="lobby-map-block"><h3>Zona</h3><div class="chips" id="lobby-maps"></div></div>
+              <div class="opt-block" id="lobby-goal-block"><h3>Derribos para ganar</h3><div class="chips" id="lobby-goal"></div></div>
+              <div class="opt-block" id="lobby-gates-block"><h3>Puertas</h3><div class="chips" id="lobby-gates"></div></div>
+            </div>
+            <div class="launch-row">
+              <div class="launch-info" id="lobby-status">Esperando pilotos…</div>
+              <button class="btn primary big" id="lobby-start">EMPEZAR PARTIDA →</button>
+            </div>
+            <button class="back leave" id="lobby-leave">← Salir de la sala</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAUSA -->
+      <div class="overlay hidden" id="pause-overlay">
+        <div class="modal">
+          <span class="modal-kicker">PAUSA</span>
+          <h2>¿RESPIRAMOS?</h2>
+          <p id="pause-sub">El combate sigue ahí fuera.</p>
+          <div class="modal-actions">
+            <button class="btn primary" id="pause-resume">SEGUIR VOLANDO</button>
+            <button class="btn" id="pause-restart">REINICIAR</button>
+            <button class="btn ghost" id="pause-exit">SALIR AL MENÚ</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- RESULTADOS -->
+      <div class="overlay hidden" id="results-overlay">
+        <div class="modal wide">
+          <span class="modal-kicker" id="res-kicker">RESULTADO</span>
+          <h2 id="res-title">¡MISIÓN CUMPLIDA!</h2>
+          <p id="res-sub">—</p>
+          <div class="res-stats" id="res-stats"></div>
+          <div class="res-table hidden" id="res-table"></div>
+          <div class="modal-actions">
+            <button class="btn primary" id="res-next">SIGUIENTE →</button>
+            <button class="btn" id="res-retry">REINTENTAR</button>
+            <button class="btn ghost" id="res-exit">MENÚ</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,2 +1,87 @@
-# machone
-MachOne — combate de jets en el navegador (Three.js + Vite + Supabase Realtime)
+# MachOne
+
+Juego web de combate de jets en el navegador, inspirado en *Air Dominance* / *Last Squadron* (Gamelarp). Three.js + Vite + WebGL 2, todo el arte generado por código (modelos, texturas, cielos, ciudades, portaviones y efectos). Funciona en móvil y en PC, con calidad gráfica automática (alta / media / baja) y sonido opcional.
+
+## Cómo jugar
+
+```bash
+npm install
+npm run dev      # http://localhost:3000
+npm run build    # dist/
+npm test         # pruebas (vitest)
+```
+
+Para el online, copia `.env.example` a `.env.local` y rellena `VITE_SUPABASE_URL` y `VITE_SUPABASE_KEY` (clave publishable de Supabase). Sin esas claves el resto del juego funciona igual; solo se desactiva el botón de salas.
+
+## Controles
+
+| Acción | PC | Táctil |
+| --- | --- | --- |
+| Mirar / virar | Ratón (con clic en la pantalla queda fijado en el centro: atrás sube, adelante baja, lados inclinan) | Arrastrar el dedo en la pantalla |
+| Cabeceo | W / S o ↑ / ↓ | Stick izquierdo: arriba / abajo |
+| Alabeo | A / D o ← / → | Stick izquierdo: izquierda / derecha |
+| Guiñada | Q / E | Botones Q / E |
+| Acelerador | Shift (subir) / Ctrl (bajar) | Botones + / − |
+| Postquemador | Espacio (o mantener Shift arriba) | Botón AB |
+| Aerofreno | B | Botón FRENO |
+| Cañón | Clic izquierdo o J | Botón CAÑÓN |
+| Misil (con fijado) | Clic derecho o X | Botón MISIL |
+| Bengalas | F | Botón BENG. |
+| Cambiar objetivo | C o Tab | Botón OBJ |
+| Vista cabina / persecución | V | Botón VISTA |
+| Pausa | P o Esc | Botón ❚❚ |
+| Sonido | M | Botón de sonido en Opciones |
+
+Ajustes en **Opciones**: indicativo, sonido sí/no, calidad gráfica (Automática, Alta, Media, Baja), sensibilidad y eje Y invertido. También puedes forzar la calidad con `?calidad=alta`, `?calidad=media` o `?calidad=baja` en la URL.
+
+## Modos
+
+- **Campaña**: 12 misiones (patrulla, interceptar, ataque a tierra, carrera y duelo final) por Japón, Nueva York de día y de noche, la tormenta del Pacífico y el Cañón Rojo. Se desbloquean en orden y el progreso se guarda en el navegador.
+- **Duelo rápido**: contra bots en Japón, Nueva York (día / noche) o tormenta. Eliges dificultad, nº de rivales y caza.
+- **Carreras**: 4 circuitos de puertas (Japón, Nueva York, Nueva York de noche y Cañón Rojo) con 1, 3 o 5 rivales.
+- **Hangar**: 12 cazas con estadísticas y aspecto propios.
+- **Online con amigos**: salas de hasta 8 pilotos con código de 6 caracteres o enlace directo (`?sala=CODIGO`). Duelo (primero en llegar a 5, 8 o 12 derribos) o carrera (circuito compartido, generado de forma determinista a partir del código). El anfitrión es el primer piloto que entra y decide modo, zona y cuándo empezar.
+
+## Escenarios
+
+- **Japón**: portaviones con catapulta, bahía de Tokio, ciudad con Tokyo Tower y Monte Fuji al fondo, al atardecer.
+- **Nueva York**: Manhattan, One WTC, puentes colgantes, río Hudson y versión nocturna con ventanas encendidas.
+- **Cañón Rojo**: cañón de roca roja con río y puertas de carrera.
+- **Tormenta**: nubes densas, torre de nube, lluvia y rayos.
+
+## Estructura
+
+```
+src/
+  main.js, app.js       arranque, pantallas, bucle, online, táctil
+  core/                 rng, formato, almacenamiento, entrada (ratón/teclado/táctil)
+  audio/audio.js        sonido procedural con WebAudio (opcional)
+  game/
+    aircraft.js         12 cazas y estadísticas
+    flight.js           física de vuelo, postquemador, pérdida
+    jetmodel.js         modelo 3D de caza por código
+    cockpit.js          cabina, MFD (radar y mapa), HUD en cristal, espejos
+    effects.js          partículas, explosiones, trazadoras, bengalas
+    renderer.js         renderer + postprocesado (ACES, bloom)
+    session.js          simulación: jugador, bots, armas, objetivos, puertas, cámara
+    missions.js         campaña, duelos, carreras
+    course.js           circuitos deterministas de puertas
+    showcase.js         fondo animado de los menús
+  world/                texturas, cielo, mar, nubes, terreno, edificios, portaviones y mapas
+  net/                  cliente Supabase, sala (Broadcast + Presence), protocolo
+  ui/                   HUD 2D y utilidades de lienzo
+tests/                  pruebas de física, protocolo, misiones y circuitos
+```
+
+## Online (arquitectura)
+
+Se usa Supabase Realtime con canales públicos `machone:room:<CÓDIGO>` (Broadcast + Presence, sin tablas ni backend propio):
+
+- **Presence** mantiene la lista de pilotos (nombre, caza, hora de entrada) y el anfitrión (el más antiguo).
+- **Broadcast** envía la configuración del lobby, la salida, el estado de cada avión (10 veces por segundo), impactos (`hit`), derribos (`kill`) y llegadas (`fin`). El daño lo aplica el cliente del objetivo.
+- El circuito de las carreras online se genera con una semilla derivada del código, así todos vuelan el mismo.
+
+## Publicación
+
+- Repositorio: https://github.com/diegoag7356/machone
+- Producción: https://machone.vercel.app
