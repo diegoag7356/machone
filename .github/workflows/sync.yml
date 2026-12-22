@@ -1,8 +1,30 @@
-name: ping
+name: sync-src
 on:
+  push:
+    paths:
+      - '.github/workflows/sync.yml'
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
-  ping:
+  sync:
     runs-on: ubuntu-latest
     steps:
-      - run: echo ok
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Descargar y aplicar codigo fuente
+        run: |
+          set -e
+          curl -fsSL -o /tmp/page.html "https://tmpfiles.org/dl/wVAHklE8DuoW/machone-src.tar.gz"
+          LINK=$(grep -oE 'https://tmpfiles.org/dl/[^"]+machone-src.tar.gz' /tmp/page.html | head -n 1)
+          echo "link=$LINK"
+          curl -fsSL -o /tmp/src.tar.gz "$LINK"
+          file /tmp/src.tar.gz
+          tar -xzf /tmp/src.tar.gz -C .
+          rm -f .github/workflows/sync.yml
+          git config user.name "MachOne"
+          git config user.email "diegoag7356@users.noreply.github.com"
+          git add -A
+          git commit -m "MachOne: juego completo (Three.js + Vite)" || true
+          git push
