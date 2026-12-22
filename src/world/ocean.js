@@ -1,4 +1,4 @@
-// Mar procedural: olas animadas en el vértice, brillo solar y espuma simple.
+// Mar procedural: olas en el vértice y normales de detalle en el fragmento, con Fresnel, brillo solar y espuma.
 import * as THREE from 'three';
 
 export function createOcean({ size = 24000, seg = 96, y = 0, deep = 0x16406a, shallow = 0x2f7ea8, sky = 0xa8c8e8, sunDir = new THREE.Vector3(0.3, 0.4, -0.85), wave = 1 } = {}) {
@@ -20,11 +20,16 @@ export function createOcean({ size = 24000, seg = 96, y = 0, deep = 0x16406a, sh
       uniform float uTime, uWave;
       varying vec3 vWorld;
       varying float vH;
+      float swell(vec2 p, float t) {
+        return sin(p.x * 0.011 + t * 1.0) * 0.62 + sin(p.y * 0.014 - t * 0.85) * 0.5 + sin((p.x + p.y) * 0.027 + t * 1.6) * 0.26 + sin((p.x - p.y * 0.6) * 0.06 - t * 2.2) * 0.1;
+      }
       void main() {
         vec3 p = position;
         vec4 wp0 = modelMatrix * vec4(p, 1.0);
-        float w = sin(wp0.x * 0.012 + uTime * 1.1) * 0.6 + sin(wp0.z * 0.015 - uTime * 0.9) * 0.5 + sin((wp0.x + wp0.z) * 0.03 + uTime * 1.7) * 0.25;
-        p.y += w * uWave;
+        float w = swell(wp0.xz, uTime);
+        // cerca de la cámara las olas tienen algo de volumen; lejos, el plano queda casi liso
+        float closeK = 1.0 - smoothstep(900.0, 5200.0, length(cameraPosition - wp0.xyz));
+        p.y += w * uWave * mix(0.35, 1.0, closeK);
         vH = w;
         vec4 wp = modelMatrix * vec4(p, 1.0);
         vWorld = wp.xyz;
@@ -36,28 +41,63 @@ export function createOcean({ size = 24000, seg = 96, y = 0, deep = 0x16406a, sh
       uniform float uTime, uFogDensity, uWave;
       varying vec3 vWorld;
       varying float vH;
+
+      // Normal de detalle con varias escalas de olas (analíticas, baratas)
+      vec3 waveNormal(vec2 p, float t) {
+        vec2 d = vec2(0.0);
+        // 4 trenes de olas
+        vec2 d1 = vec2(0.011, 0.006); d += d1 * cos(dot(p, d1) + t * 1.0) * 0.62;
+        vec2 d2 = vec2(-0.005, 0.014); d += d2 * cos(dot(p, d2) - t * 0.85) * 0.5;
+        vec2 d3 = vec2(0.027, 0.027); d += d3 * cos(dot(p, d3) + t * 1.6) * 0.26;
+        vec2 d4 = vec2(0.06, -0.036); d += d4 * cos(dot(p, d4) - t * 2.2) * 0.1;
+        // rizado fino (se apaga con la distancia para evitar aliasing)
+        float dist = length(cameraPosition - vWorld);
+        float closeK = 1.0 - smoothstep(200.0, 1800.0, dist);
+        vec2 d5 = vec2(0.19, 0.11); d += d5 * cos(dot(p, d5) + t * 3.4) * 0.07 * closeK;
+        vec2 d6 = vec2(-0.14, 0.23); d += d6 * cos(dot(p, d6) - t * 4.1) * 0.05 * closeK;
+        return normalize(vec3(-d.x * uWave * 3.2, 1.0, -d.y * uWave * 3.2));
+      }
+
       void main() {
         vec3 V = normalize(cameraPosition - vWorld);
         float dist = length(cameraPosition - vWorld);
-        vec3 n = normalize(vec3(
-          cos(vWorld.x * 0.012 + uTime * 1.1) * 0.012 + cos((vWorld.x + vWorld.z) * 0.03 + uTime * 1.7) * 0.008,
-          1.0,
-          cos(vWorld.z * 0.015 - uTime * 0.9) * 0.015 * 0.6 + cos((vWorld.x + vWorld.z) * 0.03 + uTime * 1.7) * 0.008
-        ) * vec3(14.0, 1.0, 14.0));
-        float fres = pow(1.0 - max(dot(V, n), 0.0), 4.0);
-        vec3 col = mix(uDeep, uShallow, clamp(0.35 + vH * 0.35 + fres * 0.3, 0.0, 1.0));
-        col = mix(col, uSky, clamp(fres * 0.9, 0.0, 0.72));
-        vec3 H = normalize(V + normalize(uSunDir));
-        float spec = pow(max(dot(n, H), 0.0), 420.0);
-        col += uSun * spec * 1.3;
-        float glit = pow(max(dot(n, H), 0.0), 24.0) * 0.08;
-        col += uSun * glit;
-        // espuma en crestas
-        float foam = smoothstep(0.85, 1.3, vH + sin(vWorld.x * 0.2 + uTime * 3.0) * 0.15) * 0.22 * (1.0 - smoothstep(500.0, 2500.0, dist));
-        col = mix(col, vec3(0.92, 0.96, 1.0), foam);
+        float closeK = 1.0 - smoothstep(200.0, 1800.0, dist);
+        vec3 n = waveNormal(vWorld.xz, uTime);
+        float r1 = 0.5 + 0.5 * sin(vWorld.x * 0.21 + vWorld.z * 0.13 + uTime * 1.7) * sin(vWorld.z * 0.17 - uTime * 1.1);
+        float r2 = 0.5 + 0.5 * sin(vWorld.x * -0.12 + vWorld.z * 0.23 + uTime * 2.1);
+        float fadeRipple = 1.0 - smoothstep(1500.0, 6000.0, dist);
+        n = normalize(n + vec3((r1 - 0.5) * 0.24, 0.0, (r2 - 0.5) * 0.24) * fadeRipple);
+
+        float ndv = clamp(dot(n, V), 0.0, 1.0);
+        float fres = 0.02 + 0.62 * pow(max(1.0 - ndv, 0.0), 4.0);
+        // color del agua: profundo en el valle, más claro en la cresta y de cara a la luz
+        vec3 L = normalize(uSunDir);
+        float lam = clamp(dot(n, L) * 0.5 + 0.5, 0.0, 1.0);
+        vec3 body = mix(uDeep, uShallow, clamp(0.18 + lam * 0.42, 0.0, 0.85));
+        body *= 0.62 + 0.34 * lam;
+        // reflejo del cielo (fresnel contenido: el mar mantiene su azul desde arriba)
+        vec3 refl = uSky * (0.36 + 0.18 * lam);
+        vec3 col = mix(body, refl, clamp(fres, 0.0, 0.5));
+
+        // brillo solar: destello ancho + camino de destellos + chispa
+        vec3 H = normalize(V + L + vec3(0.0, 0.0001, 0.0));
+        float ndh = clamp(dot(n, H), 0.0, 1.0);
+        // reflejo del sol suave: camino cálido ancho y un punto de brillo contenido (sin manchas blancas)
+        float path = pow(max(ndh, 1e-3), 26.0) * 0.075;
+        float spec = pow(max(ndh, 1e-3), 600.0) * 0.05;
+        float sparkle = pow(max(dot(n, H) + (r1 - 0.5) * 0.3, 1e-3), 320.0) * 0.035 * closeK;
+        col += uSun * (spec + path + sparkle) * (0.2 + 0.5 * lam);
+
+        // espuma en las crestas (cerca)
+        float crest = smoothstep(1.32, 1.62, vH + (r1 - 0.5) * 0.35);
+        float foam = crest * 0.12 * (1.0 - smoothstep(300.0, 1500.0, dist));
+        col = mix(col, vec3(0.9, 0.95, 1.0), foam);
+
+        // bruma hacia el horizonte
         float fogF = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
         col = mix(col, uFogColor, clamp(fogF, 0.0, 1.0));
-        gl_FragColor = vec4(col, 1.0);
+        // límite de seguridad para el búfer HDR (evita desbordes con bloom)
+        gl_FragColor = vec4(clamp(col, 0.0, 2.0), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
