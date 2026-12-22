@@ -1,0 +1,153 @@
+/* Ajustes de móvil y táctil. Se carga después de styles.css. */
+
+button,
+input {
+  touch-action: manipulation;
+}
+
+@media (max-width: 760px) {
+  .stick {
+    width: 116px;
+    height: 116px;
+    left: max(12px, env(safe-area-inset-left));
+    bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  .stick-knob {
+    width: 48px;
+    height: 48px;
+    margin: -24px 0 0 -24px;
+  }
+  .tbtns {
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+  .tbtn {
+    width: 52px;
+    height: 52px;
+  }
+  .tbtn.fire {
+    width: 72px;
+    height: 72px;
+  }
+  #screen-menu {
+    background: linear-gradient(#030c15d1 0%, #030c15e6 55%, #030c15f5 100%);
+  }
+  .menu-wrap {
+    max-width: none;
+    padding-top: max(18px, env(safe-area-inset-top));
+    justify-content: flex-start;
+    gap: 14px;
+  }
+  .brand-title {
+    margin: 8px 0 6px;
+    font-size: clamp(70px, 22vw, 118px);
+  }
+  .brand-sub {
+    font-size: 14.5px;
+  }
+  .mbtn {
+    padding: 10px 12px;
+  }
+  .mbtn-txt b {
+    font-size: 22px;
+  }
+  .mbtn-txt i {
+    font-size: 12.5px;
+  }
+  .menu-hint {
+    display: none;
+  }
+  .hangar-grid {
+    grid-template-columns: 1fr;
+  }
+  .hangar-list {
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    max-height: 30vh;
+  }
+  .sub-head {
+    gap: 10px;
+  }
+  .camp-progress {
+    text-align: left;
+    width: 100%;
+    margin-left: 0;
+  }
+  .launch-row {
+    z-index: 3;
+    background: linear-gradient(#071828f5, #040e18fc);
+    position: sticky;
+    bottom: 0;
+  }
+  .launch-row .btn.big {
+    width: 100%;
+  }
+  .tbtn {
+    width: 56px;
+    height: 56px;
+    font-size: 13.5px;
+  }
+  .tbtn.fire {
+    width: 78px;
+    height: 78px;
+    font-size: 18px;
+  }
+  .modal {
+    padding: 18px;
+  }
+}
+
+/* Móvil en horizontal (poca altura): menú compacto para que quepan las 6 opciones */
+@media (max-height: 560px) and (orientation: landscape) {
+  .brand-title {
+    margin: 2px 0 4px;
+    font-size: 48px;
+  }
+  .brand-kicker {
+    padding: 4px 9px;
+    font-size: 10px;
+  }
+  .mbtn-txt b,
+  .mbtn-arrow {
+    font-size: 18px;
+  }
+  .menu-wrap {
+    gap: 8px;
+  }
+  .brand-sub {
+    display: none;
+  }
+  .mbtn {
+    padding: 7px 12px;
+  }
+  .mbtn-txt b {
+    font-size: 20px;
+  }
+  .stick {
+    width: 104px;
+    height: 104px;
+    bottom: 12px;
+  }
+  .tbtn {
+    width: 50px;
+    height: 50px;
+    font-size: 12px;
+  }
+  .tbtn.fire {
+    width: 64px;
+    height: 64px;
+  }
+  .mbtn-txt i {
+    display: none;
+  }
+  .menu-list {
+    gap: 5px;
+  }
+  .menu-foot {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .panel-wrap {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+}
