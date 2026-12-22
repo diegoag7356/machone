@@ -18,11 +18,11 @@ const PALETTE = {
     fog: 0xc2d6ea,
     fogDensity: 0.00005,
     sunDir: new THREE.Vector3(0.45, 0.52, 0.72),
-    sunIntensity: 3.0,
+    sunIntensity: 2.2,
     hemiSky: 0xc4dcff,
     hemiGround: 0x5e6872,
     hemiIntensity: 0.8,
-    exposure: 1.0,
+    exposure: 0.94,
     ocean: { deep: 0x0e2c4a, shallow: 0x2c628a, sky: 0xbcd3ea },
     cloudColor: 0xffffff,
     cloudOpacity: 0.9,
@@ -322,7 +322,7 @@ export function createNYC(q = {}, night = false) {
     sky,
     fogDensity: P.fogDensity,
     exposure: P.exposure,
-    bloom: night ? { strength: 0.62, radius: 0.6, threshold: 0.55 } : { strength: 0.34, radius: 0.5, threshold: 0.85 },
+    bloom: night ? { strength: 0.5, radius: 0.58, threshold: 0.62 } : { strength: 0.22, radius: 0.48, threshold: 0.9 },
     bounds: { x: 3800, zMin: -3800, zMax: 3800 },
   };
 
