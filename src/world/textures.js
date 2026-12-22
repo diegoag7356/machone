@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mulberry32 } from '../core/rng.js';
 
 export function canvasTex(w, h, draw, { repeat = false, srgb = true } = {}) {
+  // (las nubes usan 256 px para carga rápida en móvil)
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -31,23 +32,52 @@ export function cloudTexture(variant = 0) {
     canvasTex(256, 256, (ctx, w, h) => {
       const rnd = mulberry32(100 + variant * 37);
       ctx.clearRect(0, 0, w, h);
-      const blobs = 16 + variant * 4;
-      for (let i = 0; i < blobs; i++) {
-        const a = rnd() * Math.PI * 2;
-        const r = Math.pow(rnd(), 0.7) * 62;
-        const x = w / 2 + Math.cos(a) * r * 1.25;
-        const y = h / 2 + Math.sin(a) * r * 0.62 - 8;
-        const rad = 26 + rnd() * 40;
-        const g = ctx.createRadialGradient(x, y - rad * 0.2, 2, x, y, rad);
-        const shade = 238 + Math.floor(rnd() * 17);
-        g.addColorStop(0, `rgba(${shade},${shade},${shade},0.55)`);
-        g.addColorStop(0.55, `rgba(${shade - 20},${shade - 18},${shade - 12},0.26)`);
-        g.addColorStop(1, 'rgba(210,215,225,0)');
+      const puff = (x, y, rad, top, alpha, tone) => {
+        const g = ctx.createRadialGradient(x - rad * 0.18, y - rad * 0.32, rad * 0.05, x, y, rad);
+        g.addColorStop(0, `rgba(${top},${top},${top + 4},${alpha})`);
+        g.addColorStop(0.42, `rgba(${top - 10},${top - 8},${top - 2},${alpha * 0.72})`);
+        g.addColorStop(0.72, `rgba(${tone},${tone + 2},${tone + 8},${alpha * 0.28})`);
+        g.addColorStop(1, `rgba(${tone},${tone + 4},${tone + 12},0)`);
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.arc(x, y, rad, 0, Math.PI * 2);
         ctx.fill();
+      };
+      // base en sombra: da volumen y un borde inferior más plano
+      const baseN = 7 + variant * 2;
+      for (let i = 0; i < baseN; i++) {
+        const t = (i + 0.5) / baseN;
+        const x = w * (0.26 + t * 0.48) + (rnd() - 0.5) * 24;
+        const y = h * 0.58 + (rnd() - 0.5) * 16;
+        puff(x, y + 8, 34 + rnd() * 22, 178, 0.5, 150);
       }
+      // cuerpo principal: muchos puffs medianos solapados
+      const blobs = 22 + variant * 5;
+      for (let i = 0; i < blobs; i++) {
+        const a = rnd() * Math.PI * 2;
+        const r = Math.pow(rnd(), 0.62) * 64;
+        const x = w / 2 + Math.cos(a) * r * 1.28;
+        const y = h / 2 + Math.sin(a) * r * 0.6 - 10;
+        const rad = 22 + rnd() * 30;
+        const shade = 226 + Math.floor(rnd() * 18);
+        puff(x, y, rad, shade, 0.5 + rnd() * 0.2, 188);
+      }
+      // luces superiores: dan la sensación de nube iluminada por arriba
+      const tops = 14 + variant * 3;
+      for (let i = 0; i < tops; i++) {
+        const a = rnd() * Math.PI * 2;
+        const r = Math.pow(rnd(), 0.8) * 50;
+        const x = w / 2 + Math.cos(a) * r * 1.15;
+        const y = h / 2 + Math.sin(a) * r * 0.42 - 24;
+        puff(x, y, 18 + rnd() * 24, 252, 0.42, 215);
+      }
+      // velo general para que no se vean los bordes de los círculos
+      const veil = ctx.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, w * 0.5);
+      veil.addColorStop(0, 'rgba(244,246,250,0.12)');
+      veil.addColorStop(0.65, 'rgba(236,240,248,0.05)');
+      veil.addColorStop(1, 'rgba(230,236,248,0)');
+      ctx.fillStyle = veil;
+      ctx.fillRect(0, 0, w, h);
     }),
   );
 }
