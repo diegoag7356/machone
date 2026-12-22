@@ -6,8 +6,8 @@ Juego web de combate de jets en el navegador, inspirado en *Air Dominance* / *La
 
 ```bash
 npm install
-npm run dev      # http://localhost:3000
-npm run build    # dist/
+npm run dev      # http://localhost:3000 (descarga los modelos GLB si faltan)
+npm run build    # dist/ (prebuild descarga y verifica los GLB)
 npm test         # pruebas (vitest)
 ```
 
@@ -49,6 +49,14 @@ Ajustes en **Opciones**: indicativo, sonido sí/no, calidad gráfica (Automátic
 - **Cañón Rojo**: cañón de roca roja con río y puertas de carrera.
 - **Tormenta**: nubes densas, torre de nube, lluvia y rayos.
 
+## Créditos de modelos 3D
+
+Los aviones de los **demás pilotos en el online** usan modelos GLB reales (con cabina interior: asiento, panel y pantalla). La cabina y el avión del jugador siguen siendo procedurales.
+
+- **"Fighter Jets" by vinish.dev (https://vinish.dev/free-3d-models/fighter-jets), CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/).
+- Cambios hechos para MachOne: escala al tamaño de cada caza, giro para mirar al morro, recorte del tren de aterrizaje y tinte de librea enemiga. Los GLB no se guardan en git: `npm run models` (y el `prebuild` de Vercel) los descarga a `public/models/` desde el CDN de vinish.dev y comprueba tamaño y SHA-256 (`scripts/fetch-models.mjs`). Son GLB sin texturas externas, de 131 a 460 KB, y se cargan bajo demanda.
+- El intento con el F-15 de Innerscene (CC0) se descartó: su descarga pública devuelve un archivo señuelo, no el modelo.
+
 ## Estructura
 
 ```
@@ -60,6 +68,8 @@ src/
     aircraft.js         12 cazas y estadísticas
     flight.js           física de vuelo, postquemador, pérdida
     jetmodel.js         modelo 3D de caza por código
+    remotemodel.js      carga los GLB reales de los pilotos remotos (online)
+    remotemap.js        mapa avión -> GLB y crédito CC BY
     cockpit.js          cabina, MFD (radar y mapa), HUD en cristal, espejos
     effects.js          partículas, explosiones, trazadoras, bengalas
     renderer.js         renderer + postprocesado (ACES, bloom)
