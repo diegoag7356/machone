@@ -1,4 +1,4 @@
-// Cielo procedural: degradado, sol/luna, halo y estrellas.
+// Cielo procedural: degradado atmosférico, sol/luna con halo, banda de horizonte y estrellas.
 import * as THREE from 'three';
 import { mulberry32 } from '../core/rng.js';
 
@@ -40,24 +40,42 @@ export function createSky(opts) {
       uniform vec3 topColor, horizonColor, bottomColor, sunColor, sunDir;
       uniform float sunSize, sunGlow;
       varying vec3 vDir;
+
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+
       void main() {
         vec3 d = normalize(vDir);
         float h = d.y;
-        vec3 col = mix(horizonColor, topColor, pow(clamp(h, 0.0, 1.0), 0.5));
-        col = mix(col, bottomColor, smoothstep(0.0, -0.22, h));
-        float s = max(dot(d, normalize(sunDir)), 0.0);
-        // disco solar
-        col += sunColor * smoothstep(0.9992 - 0.0006 * sunSize, 0.9997, s) * 6.0;
-        // halo
-        col += sunColor * pow(s, 20.0) * sunGlow * 0.55;
-        col += sunColor * pow(s, 5.0) * sunGlow * 0.22 * (1.0 - smoothstep(0.0, 0.5, h));
-        gl_FragColor = vec4(col, 1.0);
+        // degradado principal: horizonte cálido -> azul profundo arriba (curva más natural)
+        float t = pow(clamp(h, 0.0, 1.0), 0.42);
+        vec3 col = mix(horizonColor, topColor, t);
+        // segunda capa atmosférica: un poco más oscura justo encima del horizonte
+        col = mix(col, topColor, smoothstep(0.12, 0.55, h) * 0.25);
+        // banda de bruma en el horizonte
+        col += horizonColor * 0.12 * exp(-abs(h) * 26.0);
+        // suelo / mar por debajo del horizonte
+        col = mix(col, bottomColor, 1.0 - smoothstep(-0.22, 0.0, h));
+        // sol / luna
+        vec3 sd = normalize(sunDir);
+        float s = max(dot(d, sd), 0.0);
+        // halo ancho que tiñe el cielo alrededor del sol
+        float sg = max(s, 1e-4);
+        float glow = pow(sg, 6.0) * 0.3 + pow(sg, 24.0) * 0.42 + pow(sg, 90.0) * 0.5;
+        col += sunColor * glow * sunGlow * (0.5 + 0.9 * (1.0 - smoothstep(0.0, 0.45, abs(h))));
+        // disco solar con borde suave (evita el punto quemado)
+        float disc = smoothstep(0.99930 - 0.00045 * sunSize, 0.99978, s);
+        col = mix(col, sunColor * (1.55 + 0.5 * smoothstep(0.9997, 0.99995, s)), disc * 0.92);
+        // horizonte un poco más claro justo en la línea del sol
+        col += sunColor * 0.1 * pow(sg, 3.0) * exp(-abs(h) * 14.0) * sunGlow;
+        // dithering suave para evitar bandas de color en el degradado
+        col += (hash(gl_FragCoord.xy) - 0.5) * 0.008;
+        gl_FragColor = vec4(max(col, 0.0), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
     `,
   });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 18), material);
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 40, 22), material);
   mesh.frustumCulled = false;
   mesh.renderOrder = -10;
 
