@@ -16,11 +16,11 @@ const SUNSET = {
   fog: 0xe0c5a6,
   fogDensity: 0.000048,
   sunDir: new THREE.Vector3(-0.62, 0.22, -0.75),
-  sunIntensity: 2.9,
+  sunIntensity: 2.1,
   hemiSky: 0xbcd3ff,
   hemiGround: 0x6a5a44,
   hemiIntensity: 0.72,
-  exposure: 1.0,
+  exposure: 0.92,
 };
 
 export function createJapan(q = {}) {
@@ -112,7 +112,7 @@ export function createJapan(q = {}) {
 
   // Cielo
   const sunDir = SUNSET.sunDir.clone().normalize();
-  const sky = createSky({ top: SUNSET.top, horizon: SUNSET.horizon, bottom: SUNSET.bottom, sunColor: SUNSET.sunColor, sunDir, sunSize: 1.2, sunGlow: 0.7 });
+  const sky = createSky({ top: SUNSET.top, horizon: SUNSET.horizon, bottom: SUNSET.bottom, sunColor: SUNSET.sunColor, sunDir, sunSize: 1.0, sunGlow: 0.45 });
   scene.add(sky.group);
 
   // Luces
@@ -246,7 +246,7 @@ export function createJapan(q = {}) {
     sky,
     fogDensity: SUNSET.fogDensity,
     exposure: SUNSET.exposure,
-    bloom: { strength: 0.38, radius: 0.55, threshold: 0.82 },
+    bloom: { strength: 0.24, radius: 0.5, threshold: 0.9 },
     bounds: { x: 3600, zMin: -4200, zMax: 2000 },
   };
 
