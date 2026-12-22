@@ -6,6 +6,9 @@
   "description": "MachOne — combate de jets en el navegador con Three.js, Vite y Supabase Realtime",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000",
+    "models": "node scripts/fetch-models.mjs",
+    "predev": "node scripts/fetch-models.mjs",
+    "prebuild": "node scripts/fetch-models.mjs",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "test": "vitest run"

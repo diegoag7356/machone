@@ -1,5 +1,7 @@
 node_modules
 dist
+# Los GLB se descargan en prebuild (npm run models) desde vinish.dev
+public/models
 .env
 .env.local
 *.log
