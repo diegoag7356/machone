@@ -49,6 +49,14 @@ Ajustes en **Opciones**: indicativo, sonido sí/no, calidad gráfica (Automátic
 - **Cañón Rojo**: cañón de roca roja con río y puertas de carrera.
 - **Tormenta**: nubes densas, torre de nube, lluvia y rayos.
 
+## Inmersión y rendimiento
+
+- **Efectos de vuelo**: vapor en las puntas de ala y cono transónico al maniobrar fuerte, postcombustidor con núcleo y diamantes de choque, trazadoras (cruz de quads alineados con la velocidad), impactos con chispas, explosiones con bola de fuego, humo, restos y onda de choque, humo y fuego en el avión dañado, rocío de mar o polvo al volar bajo, y fogonazos en la boca del cañón.
+- **Cámara y sonido**: sacudida por velocidad, postcombustidor, disparos y daños; motor, viento, compresor, cañón, misil, explosión y avisos procedurales con WebAudio.
+- **Cabina**: asiento, palanca, gases, pedales, asa de eyección, luces de aviso vivas, MFD de radar y mapa táctico, pantalla de radio con datos reales (misión, rumbo, velocidad, altitud, tiempo, objetivo), desgaste y cristal con reflejos del cielo.
+- **Mundo**: nubes en capas con billboards instanciados (3 draw calls por capa), niebla por chunks, reflejos de cielo en `scene.environment`, y espuma/brillo solar suavizados en el mar.
+- **LOD y draw calls**: las piezas estáticas de cada caza se fusionan por material al construirlo (de ~80 mallas a ~15), el tren se oculta al retraerse, y en los GLB remotos el interior solo se dibuja por debajo de 950 m.
+
 ## Créditos de modelos 3D
 
 Los aviones de los **demás pilotos en el online** usan modelos GLB reales (con cabina interior: asiento, panel y pantalla). La cabina y el avión del jugador siguen siendo procedurales.
@@ -72,15 +80,16 @@ src/
     remotemap.js        mapa avión -> GLB y crédito CC BY
     cockpit.js          cabina, MFD (radar y mapa), HUD en cristal, espejos
     effects.js          partículas, explosiones, trazadoras, bengalas
+    immersion.js        vibración de cámara, vapor, humo y rocío
     renderer.js         renderer + postprocesado (ACES, bloom)
-    session.js          simulación: jugador, bots, armas, objetivos, puertas, cámara
+    session-base.js     simulación: jugador, bots, armas, objetivos, puertas, cámara
     missions.js         campaña, duelos, carreras
     course.js           circuitos deterministas de puertas
     showcase.js         fondo animado de los menús
   world/                texturas, cielo, mar, nubes, terreno, edificios, portaviones y mapas
   net/                  cliente Supabase, sala (Broadcast + Presence), protocolo
   ui/                   HUD 2D y utilidades de lienzo
-tests/                  pruebas de física, protocolo, misiones y circuitos
+tests/                  pruebas de física, protocolo, misiones, circuitos e inmersión
 ```
 
 ## Online (arquitectura)
