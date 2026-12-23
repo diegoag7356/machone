@@ -7,7 +7,7 @@ import { clamp } from '../core/rng.js';
 const _p = new THREE.Vector3();
 const _f = new THREE.Vector3();
 
-const GREEN = '#6dffa6';
+const GREEN = '#8dffc0';
 const AMBER = '#ffc247';
 const RED = '#ff5a4a';
 
@@ -49,11 +49,11 @@ export function drawHud(ctx, W, H, session, camera) {
     ctx.translate(cx, cy);
     ctx.rotate(-st.roll);
     const ppd = 5.5 * s;
-    ctx.lineWidth = Math.max(1.4, 2 * s);
+    ctx.lineWidth = Math.max(2.2, 3 * s);
     for (let d = -30; d <= 30; d += 10) {
       const y = (st.pitch - (d * Math.PI) / 180) * (180 / Math.PI) * ppd;
       if (Math.abs(y) > H * 0.32) continue;
-      ctx.strokeStyle = d === 0 ? 'rgba(109,255,166,0.8)' : 'rgba(109,255,166,0.42)';
+      ctx.strokeStyle = d === 0 ? 'rgba(157,255,200,0.98)' : 'rgba(141,255,192,0.68)';
       const half = (d === 0 ? 120 : 52) * s;
       ctx.beginPath();
       if (d === 0) {
@@ -76,7 +76,7 @@ export function drawHud(ctx, W, H, session, camera) {
     ctx.restore();
     // retícula
     ctx.strokeStyle = GREEN;
-    ctx.lineWidth = Math.max(1.6, 2.2 * s);
+    ctx.lineWidth = Math.max(2.6, 3.4 * s);
     ctx.beginPath();
     ctx.moveTo(cx - 24 * s, cy);
     ctx.lineTo(cx - 7 * s, cy);
@@ -106,8 +106,8 @@ export function drawHud(ctx, W, H, session, camera) {
     ctx.textAlign = 'left';
     ctx.fillText('METROS', cx + 150 * s, cy + 12 * s);
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(109,255,166,0.8)';
-    ctx.font = `600 ${Math.round(13 * s)}px Rajdhani, Inter, sans-serif`;
+    ctx.fillStyle = 'rgba(157,255,200,0.95)';
+    ctx.font = `700 ${Math.round(14 * s)}px Rajdhani, Inter, sans-serif`;
     ctx.fillText(`RUMBO ${String(hdg).padStart(3, '0')}°`, cx, cy - 92 * s);
   }
 
