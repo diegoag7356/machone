@@ -20,7 +20,7 @@ const $ = (id) => document.getElementById(id);
 const TIPS = [
   'El postquemador gasta más combustible cuanto más aguantas… pero corre que da gusto.',
   'Si suena el fijado, el misil va solo. Tú solo pulsa MISIL.',
-  'Las bengalas engañan a los misiles enemigos. Suéltalas cuando oigas el aviso.',
+  'Las bengalas engañan a los misiles enemigos. Suéltalos cuando oigas el aviso.',
   'En el cañón, las puertas están a ras del río. No mires las paredes.',
   'Nueva York de noche es más bonita desde arriba… y más peligrosa de noche.',
   'Cuando pierdas velocidad, el morro se cae. Baja el morro y acelera para salir de la pérdida.',
@@ -140,6 +140,7 @@ function chipItems(container, items, activeValue, onPick) {
   for (const it of items) {
     const b = document.createElement('button');
     b.className = 'chip' + (it.v === activeValue ? ' active' : '');
+    b.dataset.v = String(it.v);
     b.innerHTML = `${escapeHtml(it.l)}${it.sub ? `<small>${escapeHtml(it.sub)}</small>` : ''}`;
     b.addEventListener('click', () => {
       app.audio.uiClick();
@@ -756,7 +757,7 @@ function handleLocalFinish(payload) {
   let retry = true;
   const isRace = cfg.mode === 'race';
   if (isRace) {
-    const trackId = cfg.trackId || (meta.mission ? meta.mission.map : 'japon');
+    const trackId = cfg.trackId || meta.track?.id || (meta.mission ? meta.mission.map : 'japon');
     kicker = 'CARRERA TERMINADA';
     title = win ? '¡VICTORIA!' : `${payload.position}º PUESTO`;
     sub = `${meta.mission ? meta.mission.name : cfg.missionName.replace('Carrera · ', '')}${payload.penalty ? ` · penalización +${payload.penalty.toFixed(0)} s` : ''}.`;
@@ -771,12 +772,12 @@ function handleLocalFinish(payload) {
     });
     table = [rows.map((r) => ({ name: r.name, value: r.finished ? formatTime(r.time) : 'Sin terminar', extra: '', me: r.me }))];
     tableHead = ['#', 'Piloto', 'Tiempo'];
-    if (meta.kind === 'race' && win) saveRecord(`race:${trackId}`, payload.time);
+    if (win) saveRecord(trackId, payload.time);
     if (meta.kind === 'campaign' && win) {
       completeMission(meta.mission.id, 1);
       next = meta.index < CAMPAIGN.length - 1;
     }
-    retry = meta.kind === 'race';
+    retry = true;
   } else {
     kicker = meta.kind === 'campaign' ? `MISIÓN ${ROMAN[meta.index]} · ${escapeHtml(meta.mission.name)}` : 'DUELO RÁPIDO';
     title = win ? '¡MISIÓN CUMPLIDA!' : 'MISIÓN FALLIDA';
