@@ -1,6 +1,7 @@
 // Cabina 3D: paneles, HUD verde en el cristal, dos MFD (radar y mapa) y espejos retrovisores.
 import * as THREE from 'three';
-import { drawRadar, drawMap, radioTexture, gaugeTexture, panelTextures, drawCockpitHud } from './cockpit-displays.js';
+import { drawRadar, drawMap, radioTexture, gaugeTexture, panelTextures } from './cockpit-displays.js';
+import { drawCockpitHud, HUD_TEX_SIZE } from './cockpit-hud.js';
 
 export function createCockpit() {
   const group = new THREE.Group();
@@ -129,11 +130,16 @@ export function createCockpit() {
 
   // ---------- HUD en el cristal (combiner) ----------
   const hudCanvas = document.createElement('canvas');
-  hudCanvas.width = 512;
-  hudCanvas.height = 512;
+  hudCanvas.width = HUD_TEX_SIZE;
+  hudCanvas.height = HUD_TEX_SIZE;
   const hudTex = new THREE.CanvasTexture(hudCanvas);
   hudTex.colorSpace = THREE.SRGBColorSpace;
-  const hudMat = new THREE.MeshBasicMaterial({ map: hudTex, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, blending: THREE.AdditiveBlending, opacity: 0.92 });
+  // Nítido al ampliarse: filtrado lineal simple, sin mipmaps y con anisotropía.
+  hudTex.minFilter = THREE.LinearFilter;
+  hudTex.magFilter = THREE.LinearFilter;
+  hudTex.generateMipmaps = false;
+  hudTex.anisotropy = 8;
+  const hudMat = new THREE.MeshBasicMaterial({ map: hudTex, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, blending: THREE.NormalBlending, opacity: 1 });
   const hudGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.5), hudMat);
   hudGlass.position.set(0, -0.03, -0.94);
   hudGlass.rotation.x = 0.11;
