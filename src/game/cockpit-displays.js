@@ -1,4 +1,4 @@
-// Dibujo de las pantallas de cabina: radar y mapa del MFD, radio, indicadores y panel.
+// Dibujo de las pantallas de cabina: radar y mapa del MFD, radio, indicadores, panel y HUD del cristal.
 import * as THREE from 'three';
 
 const GREEN = '#6dffa6';
@@ -558,4 +558,131 @@ export function panelTextures() {
 
   _panelTextures = { main, side };
   return _panelTextures;
+}
+
+/** Indicadores redondos vivos: RPM (acelerador) y tobera (postquemador) con aguja y lectura. */
+export function drawGauges(ctx, w, h, d) {
+  ctx.fillStyle = '#06090c';
+  ctx.fillRect(0, 0, w, h);
+  const vals = [
+    { label: 'RPM %', v: Math.round((d.throttle || 0) * 100), hot: false },
+    { label: 'NOZ %', v: d.ab ? 100 : Math.round((d.throttle || 0) * 62), hot: !!d.ab },
+  ];
+  for (let i = 0; i < 2; i++) {
+    const gx = 64 + i * 128;
+    const cy = 62;
+    ctx.fillStyle = '#13191f';
+    ctx.beginPath();
+    ctx.arc(gx, cy, 50, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#8b98a4';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(gx, cy, 50, 0, Math.PI * 2);
+    ctx.stroke();
+    // arco de zona caliente
+    ctx.strokeStyle = 'rgba(255,120,70,0.55)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(gx, cy, 43, -Math.PI * 0.25, Math.PI * 0.25);
+    ctx.stroke();
+    ctx.strokeStyle = '#e8eef4';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let k = 0; k < 13; k++) {
+      const a = Math.PI * 0.75 + (k * Math.PI * 1.5) / 12;
+      const big = k % 3 === 0;
+      ctx.moveTo(gx + Math.cos(a) * (big ? 37 : 41), cy + Math.sin(a) * (big ? 37 : 41));
+      ctx.lineTo(gx + Math.cos(a) * 47, cy + Math.sin(a) * 47);
+    }
+    ctx.stroke();
+    const v = Math.max(0, Math.min(100, vals[i].v));
+    const a = Math.PI * 0.75 + (v / 100) * Math.PI * 1.5;
+    ctx.strokeStyle = vals[i].hot ? '#ff8a4a' : '#ffd27a';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(gx, cy);
+    ctx.lineTo(gx + Math.cos(a) * 38, cy + Math.sin(a) * 38);
+    ctx.stroke();
+    ctx.fillStyle = '#1b232c';
+    ctx.beginPath();
+    ctx.arc(gx, cy, 5, 0, 7);
+    ctx.fill();
+    ctx.fillStyle = vals[i].hot ? '#ffb070' : '#c9d4de';
+    ctx.font = 'bold 12px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(`${vals[i].label} ${v}`, gx, 118);
+  }
+  // lectura de velocidad/altura entre los diales
+  ctx.fillStyle = '#7dffb0';
+  ctx.font = 'bold 11px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(`${Math.round(d.speedKts || 0)}KT`, w / 2, 40);
+  ctx.fillStyle = '#ffd27a';
+  ctx.fillText(`${Math.round(d.altM || 0)}M`, w / 2, 84);
+}
+
+/** Pantalla de radio y datos vivos del vuelo (misión, rumbo, objetivo, tiempo, armas). */
+export function drawRadio(ctx, w, h, d) {
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, '#06140c');
+  g.addColorStop(1, '#020a06');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#1f6e45';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(5, 5, w - 10, h - 10);
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#7dffb0';
+  ctx.font = 'bold 18px monospace';
+  ctx.fillText('UHF 263.40', 16, 14);
+  ctx.fillStyle = '#5fd68f';
+  ctx.font = 'bold 13px monospace';
+  ctx.fillText(`CANAL 04 · ${d.callsign || 'PILOTO'}`, 16, 38);
+  ctx.fillStyle = '#ffd27a';
+  ctx.fillText((d.mission || 'PATRULLA').slice(0, 22).toUpperCase(), 16, 58);
+  ctx.strokeStyle = '#1c5c3a';
+  ctx.beginPath();
+  ctx.moveTo(14, 82);
+  ctx.lineTo(w - 14, 82);
+  ctx.stroke();
+  const rows = [
+    ['RUMBO', `${String(Math.round(((d.heading || 0) % 360 + 360) % 360)).padStart(3, '0')}°`],
+    ['VELOCIDAD', `${Math.round(d.speedKts || 0)} KT`],
+    ['ALTITUD', `${Math.round(d.altM || 0)} M`],
+    ['TIEMPO', d.clock || '00:00'],
+    ['OBJETIVO', d.targetDist != null ? `${(d.targetDist / 1000).toFixed(1)} KM` : '—'],
+    ['ARMAS', `${d.missiles ?? 0} MIS · ${d.kills ?? 0} BAJAS`],
+  ];
+  ctx.font = 'bold 13px monospace';
+  rows.forEach(([k, v], i) => {
+    const y = 94 + i * 23;
+    ctx.fillStyle = '#4fb47a';
+    ctx.fillText(k, 16, y);
+    ctx.fillStyle = i === 4 && d.targetDist != null && d.targetDist < 1500 ? '#ff8a6a' : '#b9ffd4';
+    ctx.textAlign = 'right';
+    ctx.fillText(v, w - 16, y);
+    ctx.textAlign = 'left';
+  });
+  if (d.incoming) {
+    const on = Math.sin((d.time || 0) * 16) > 0;
+    ctx.fillStyle = on ? '#ff5a4a' : '#7a2a22';
+    ctx.fillRect(14, h - 32, w - 28, 20);
+    ctx.fillStyle = '#ffe1dc';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 13px monospace';
+    ctx.fillText('¡MISIL! BENGALAS', w / 2, h - 29);
+    ctx.textAlign = 'left';
+  } else if ((d.hpFrac ?? 1) < 0.35) {
+    const on = Math.sin((d.time || 0) * 8) > 0;
+    ctx.fillStyle = on ? '#ffc247' : '#5a4416';
+    ctx.fillRect(14, h - 32, w - 28, 20);
+    ctx.fillStyle = '#2a1c05';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 13px monospace';
+    ctx.fillText('AVISO · CASCO BAJO', w / 2, h - 29);
+    ctx.textAlign = 'left';
+  }
 }
