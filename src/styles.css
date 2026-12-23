@@ -389,6 +389,8 @@ input {
   cursor: not-allowed;
   opacity: 0.55;
   filter: grayscale(0.4);
+  /* deja hueco para la barra de bloqueo: nunca tapa las etiquetas */
+  padding-bottom: 48px;
 }
 .mission.done {
   border-color: rgba(109, 255, 166, 0.5);
@@ -870,6 +872,28 @@ input[type='range'] {
 .join-row .code {
   max-width: 190px;
 }
+.online-actions .btn.big {
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .online-actions {
+    gap: 8px;
+  }
+  .online-actions .btn.big {
+    font-size: 18px;
+    padding: 11px 12px;
+    letter-spacing: 0.04em;
+  }
+  .join-row {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+  .join-row .code {
+    max-width: none;
+    flex: 1;
+    min-width: 0;
+  }
+}
 .online-msg {
   min-height: 22px;
   margin: 12px 0 0;
@@ -1344,7 +1368,7 @@ input[type='range'] {
     display: flex;
     position: fixed;
     left: 50%;
-    top: 58px;
+    top: max(104px, calc(env(safe-area-inset-top) + 96px));
     transform: translateX(-50%);
     z-index: 40;
     padding: 6px 14px;
