@@ -1130,11 +1130,26 @@ input[type='range'] {
   color: var(--amber);
 }
 
+/* Cortina breve entre menú y vuelo: tapa el montaje de la escena y los shaders */
+#fade {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  background: #04101b;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+#fade.on {
+  opacity: 1;
+  transition: opacity 0.12s ease;
+}
+
 /* ---------- Botón de pausa ---------- */
 .icon-btn {
   position: absolute;
   top: max(12px, env(safe-area-inset-top));
-  right: 12px;
+  right: max(12px, env(safe-area-inset-right));
   z-index: 8;
   width: 44px;
   height: 44px;
@@ -1263,6 +1278,21 @@ input[type='range'] {
   }
 }
 
+@media (pointer: coarse) {
+  /* objetivos táctiles cómodos: nada por debajo de 44 px */
+  .back {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .chip {
+    min-height: 40px;
+  }
+  .modal-actions .btn {
+    min-height: 46px;
+  }
+}
+
 @media (max-width: 760px) {
   #screen-menu {
     background: linear-gradient(180deg, rgba(3, 12, 21, 0.82) 0%, rgba(3, 12, 21, 0.9) 55%, rgba(3, 12, 21, 0.96) 100%);
@@ -1361,14 +1391,20 @@ input[type='range'] {
   }
 }
 
-/* Aviso de girar el móvil en vertical durante el vuelo */
+/* Aviso de girar el móvil en vertical durante el vuelo (se borra solo a los pocos segundos) */
 #rotate-hint { display: none; }
+@keyframes rotHintFade {
+  0%, 78% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
 @media (orientation: portrait) and (pointer: coarse) {
   #app.in-play #rotate-hint {
     display: flex;
     position: fixed;
     left: 50%;
-    top: max(104px, calc(env(safe-area-inset-top) + 96px));
+    bottom: calc(max(22px, env(safe-area-inset-bottom)) + 140px);
+    animation: rotHintFade 6.5s ease forwards;
+    pointer-events: none;
     transform: translateX(-50%);
     z-index: 40;
     padding: 6px 14px;
@@ -1380,6 +1416,5 @@ input[type='range'] {
     letter-spacing: 0.06em;
     text-transform: uppercase;
     white-space: nowrap;
-    pointer-events: none;
   }
 }

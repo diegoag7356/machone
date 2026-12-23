@@ -104,21 +104,21 @@ export class Effects {
   // ---------- Explosiones ----------
   explosion(pos, scale = 1) {
     const p = [pos.x, pos.y, pos.z];
-    // destello inicial
-    this.spawn({ pos: p, life: 0.16, size0: 18 * scale, size1: 64 * scale, color: 0xffeebc, opacity: 0.95 });
+    // destello inicial (contenido: se ve el fuego sin quemar la pantalla)
+    this.spawn({ pos: p, life: 0.13, size0: 12 * scale, size1: 38 * scale, color: 0xffe2a4, opacity: 0.85 });
     // núcleo incandescente (muy corto, se ve desde lejos)
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 4; i++) {
       const a = Math.random() * Math.PI * 2;
       this.spawn({
         pos: [p[0], p[1], p[2]],
         vel: [Math.cos(a) * rnd(4, 16) * scale, rnd(-6, 12) * scale, Math.sin(a) * rnd(4, 16) * scale],
-        life: rnd(0.18, 0.34),
-        size0: rnd(12, 18) * scale,
-        size1: rnd(26, 40) * scale,
-        color: i % 2 ? 0xffe09a : 0xffa848,
-        opacity: 0.9,
+        life: rnd(0.16, 0.28),
+        size0: rnd(9, 13) * scale,
+        size1: rnd(18, 28) * scale,
+        color: i % 2 ? 0xffd98c : 0xff9a3c,
+        opacity: 0.82,
         drag: 1.6,
-        fadePow: 0.85,
+        fadePow: 0.9,
       });
     }
     // bola de fuego: muchos puffs medianos en vez de un disco gigante
@@ -177,13 +177,14 @@ export class Effects {
       });
     }
     // doble onda de choque: una rápida y otra amplia que se abre despacio
-    this.spawn({ pos: p, life: 0.3, size0: 8 * scale, size1: 68 * scale, color: 0xffe2b0, opacity: 0.55, tex: 'ring', grow: 0.6 });
-    this.spawn({ pos: p, life: 0.62, size0: 12 * scale, size1: 130 * scale, color: 0xffd9a0, opacity: 0.26, tex: 'ring', grow: 0.75 });
+    this.spawn({ pos: p, life: 0.28, size0: 8 * scale, size1: 60 * scale, color: 0xffe2b0, opacity: 0.42, tex: 'ring', grow: 0.6 });
+    this.spawn({ pos: p, life: 0.55, size0: 12 * scale, size1: 110 * scale, color: 0xffd9a0, opacity: 0.18, tex: 'ring', grow: 0.75 });
     this.light.position.set(p[0], p[1] + 4, p[2]);
-    this.lightPeak = 72 * scale;
+    // luz de la explosión: alumbra sin teñir toda la vista durante medio segundo
+    this.lightPeak = 30 * scale;
     this.light.intensity = this.lightPeak;
-    this.lightLife = 0.46;
-    this.lightMax = 0.46;
+    this.lightLife = 0.24;
+    this.lightMax = 0.24;
   }
 
   _debris(p, scale) {
@@ -402,6 +403,15 @@ export class Effects {
         this.lightMax = 1;
       }
     }
+  }
+
+  /** Pasa los efectos vivos y la luz a otra escena sin perder partículas, bengalas ni trazadoras. */
+  setScene(scene) {
+    if (!scene || scene === this.scene) return;
+    this.scene = scene;
+    scene.add(this.light);
+    for (const p of this.active) scene.add(p.s);
+    for (const d of this.debris) scene.add(d.m);
   }
 
   dispose() {

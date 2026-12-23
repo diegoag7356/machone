@@ -17,7 +17,7 @@ export class GameAudio {
     try {
       this.ctx = new AC();
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.32;
+      this.master.gain.value = this.masterGain ?? 0.3;
       // compresor suave para que nada sature
       try {
         const comp = this.ctx.createDynamicsCompressor();
@@ -50,13 +50,19 @@ export class GameAudio {
 
   setEnabled(on) {
     this.enabled = on;
-    if (this.master) this.master.gain.value = on ? 0.32 : 0;
-    if (!on) this.stopEngine();
+    this.masterGain = on ? 0.3 : 0;
+    if (this.master) this.master.gain.value = this.masterGain;
+    if (!on) {
+      this.stopEngine();
+      // silencio total: se suspende el contexto para que no quede nada sonando
+      if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
+    }
   }
 
   startEngine() {
     if (!this.enabled) return;
     this.ensure();
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     if (!this.ctx || this.engine) return;
     const ctx = this.ctx;
     // turbina: diente de sierra + triángulo
@@ -146,13 +152,14 @@ export class GameAudio {
     e.osc2.frequency.setTargetAtTime(f * 2.02, t, 0.12);
     e.sub.frequency.setTargetAtTime(38 + throttle * 26 + (ab ? 18 : 0), t, 0.15);
     e.filt.frequency.setTargetAtTime(360 + throttle * 420 + (ab ? 700 : 0), t, 0.15);
-    e.g.gain.setTargetAtTime(0.1 + throttle * 0.1 + (ab ? 0.12 : 0), t, 0.15);
-    e.subGain.gain.setTargetAtTime(0.05 + throttle * 0.07 + (ab ? 0.1 : 0), t, 0.18);
-    e.nzGain.gain.setTargetAtTime(0.015 + (ab ? 0.1 : 0) + throttle * 0.02, t, 0.15);
+    // equilibrio: motor presente en crucero, viento que crece sin taparlo y postquemador con cuerpo
+    e.g.gain.setTargetAtTime(0.085 + throttle * 0.085 + (ab ? 0.1 : 0), t, 0.15);
+    e.subGain.gain.setTargetAtTime(0.045 + throttle * 0.06 + (ab ? 0.085 : 0), t, 0.18);
+    e.nzGain.gain.setTargetAtTime(0.012 + (ab ? 0.085 : 0) + throttle * 0.018, t, 0.15);
     e.nzFilt.frequency.setTargetAtTime(280 + (ab ? 620 : 0), t, 0.15);
     // viento: sube con la velocidad
     const sp = Math.max(0, Math.min(1.25, speedNorm));
-    e.windGain.gain.setTargetAtTime(0.01 + sp * sp * 0.085 + (ab ? 0.02 : 0), t, 0.2);
+    e.windGain.gain.setTargetAtTime(0.008 + sp * sp * 0.065 + (ab ? 0.016 : 0), t, 0.2);
     e.windFilt.frequency.setTargetAtTime(500 + sp * 1600 + (ab ? 400 : 0), t, 0.2);
   }
 
@@ -200,9 +207,9 @@ export class GameAudio {
   }
 
   gun() {
-    this._noise(0.06, 1900, 0.8, 0.2, 'highpass');
-    this._noise(0.09, 340, 1.1, 0.16, 'bandpass');
-    this._tone(150, 0.05, 0.09, 'square', 68);
+    this._noise(0.06, 1900, 0.8, 0.15, 'highpass');
+    this._noise(0.09, 340, 1.1, 0.13, 'bandpass');
+    this._tone(150, 0.05, 0.075, 'square', 68);
   }
 
   missile() {

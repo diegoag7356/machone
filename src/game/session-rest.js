@@ -412,9 +412,9 @@ export const restMethods = {
     if (this._seenKills == null) this._seenKills = p.kills;
     if (p.kills > this._seenKills) {
       this._seenKills = p.kills;
-      this.killFlash = 1;
+      this.killFlash = 0.62;
     }
-    if (this.killFlash > 0) this.killFlash = Math.max(0, this.killFlash - dt * 2.4);
+    if (this.killFlash > 0) this.killFlash = Math.max(0, this.killFlash - dt * 3.0);
     const shake = computeShake({
       speedNorm: st.speed / p.spec.maxSpeed,
       ab: st.ab && p.alive,
@@ -607,27 +607,22 @@ export const restMethods = {
 
   /**
    * Cambia la escena en caliente (cambio de calidad en Opciones) sin perder la partida:
-   * mueve grupo, cabina y efectos a la escena nueva y deja el vuelo, bots y online intactos.
+   * mueve avión, cabina, misiles, bengalas, balas y efectos a la escena nueva.
+   * El vuelo, los bots y el online quedan intactos.
    */
   setWorld(world) {
     if (!world || world === this.world) return false;
     const old = this.world;
     old.scene.remove(this.group);
     old.scene.remove(this.cockpit.group);
-    this.effects.dispose();
-    for (const m of this.missiles) {
-      this.group.remove(m.mesh);
-      this.group.remove(m.glow);
-      m.glowMat.dispose();
-    }
-    this.missiles.length = 0;
-    this.decoys.length = 0;
-    this.bullets.length = 0;
     this.world = world;
     this.scene = world.scene;
-    this.scene.add(this.group);
+    this.scene.add(this.group); // arrastra cazas, bots, remotos, misiles (mesh + glow)
     this.scene.add(this.cockpit.group);
-    this.effects = new Effects(this.scene);
+    // bengalas, partículas y luz de explosión pasan a la escena nueva
+    this.effects.setScene(this.scene);
+    // trazadoras de las balas en vuelo
+    for (const b of this.bullets) if (b.mesh && b.mesh.parent !== this.scene) this.scene.add(b.mesh);
     return true;
   },
 };

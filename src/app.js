@@ -692,7 +692,44 @@ function applyQualityLive() {
   return true;
 }
 
+function setFade(on) {
+  const el = $('fade');
+  if (!el) return Promise.resolve();
+  if (on) {
+    el.classList.add('on');
+    return new Promise((r) => setTimeout(r, 130));
+  }
+  el.classList.remove('on');
+  return new Promise((r) => setTimeout(r, 300));
+}
+
+/** Cortina rápida: monta la partida (mundo, shaders, sesión) y la descubre ya rodando, sin tirones. */
 function startGame(config, meta) {
+  if (app._starting) return;
+  app._starting = true;
+  setFade(true).then(() => {
+    try {
+      buildGame(config, meta);
+      try {
+        // precompila materiales y sube texturas con la cortina puesta
+        app.renderer.renderer.compile(app.session.world.scene, app.renderer.camera);
+        app.renderer.render(0.016);
+      } catch {
+        /* sin precompilado: el primer fotograma lo hace igual */
+      }
+    } finally {
+      app._starting = false;
+      setFade(false);
+    }
+  }).catch((err) => {
+    console.error('No se pudo iniciar la partida', err);
+    app._starting = false;
+    const el = $('fade');
+    if (el) el.classList.remove('on');
+  });
+}
+
+function buildGame(config, meta) {
   stopShowcase();
   closeOverlays();
   app.optionsBack = null;
