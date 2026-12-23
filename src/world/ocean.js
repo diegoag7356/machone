@@ -41,6 +41,9 @@ export function createOcean({ size = 24000, seg = 96, y = 0, deep = 0x16406a, sh
       uniform float uTime, uFogDensity, uWave;
       varying vec3 vWorld;
       varying float vH;
+      float swell(vec2 p, float t) {
+        return sin(p.x * 0.011 + t * 1.0) * 0.62 + sin(p.y * 0.014 - t * 0.85) * 0.5 + sin((p.x + p.y) * 0.027 + t * 1.6) * 0.26 + sin((p.x - p.y * 0.6) * 0.06 - t * 2.2) * 0.1;
+      }
 
       // Normal de detalle con varias escalas de olas (analíticas, baratas)
       vec3 waveNormal(vec2 p, float t) {
@@ -85,12 +88,13 @@ export function createOcean({ size = 24000, seg = 96, y = 0, deep = 0x16406a, sh
         // reflejo del sol suave: camino cálido ancho y un punto de brillo contenido (sin manchas blancas)
         float path = pow(max(ndh, 1e-3), 26.0) * 0.075;
         float spec = pow(max(ndh, 1e-3), 600.0) * 0.05;
-        float sparkle = pow(max(dot(n, H) + (r1 - 0.5) * 0.3, 1e-3), 320.0) * 0.035 * closeK;
+        float sparkle = pow(max(dot(n, H) + (r1 - 0.5) * 0.2, 1e-3), 420.0) * 0.018 * closeK;
         col += uSun * (spec + path + sparkle) * (0.2 + 0.5 * lam);
 
-        // espuma en las crestas (cerca)
-        float crest = smoothstep(1.32, 1.62, vH + (r1 - 0.5) * 0.35);
-        float foam = crest * 0.12 * (1.0 - smoothstep(300.0, 1500.0, dist));
+        // espuma fina en las crestas: se calcula por fragmento (analítica) para que sea encaje, no manchas
+        float sw = swell(vWorld.xz, uTime) + (r1 - 0.5) * 0.9 + (r2 - 0.5) * 0.55;
+        float crest = smoothstep(1.02, 1.5, sw);
+        float foam = crest * crest * 0.085 * (1.0 - smoothstep(120.0, 700.0, dist));
         col = mix(col, vec3(0.9, 0.95, 1.0), foam);
 
         // bruma hacia el horizonte
