@@ -293,7 +293,8 @@ function renderOptions() {
     setSettings({ quality: v });
     app.fps.degrade = 0;
     renderOptions();
-    if (app.screen !== 'play') ensureShowcase(mapKeyForScreen(app.screen), planeForScreen(app.screen));
+    if (app.session && app.config) applyQualityLive();
+    else if (app.screen !== 'play') ensureShowcase(mapKeyForScreen(app.screen), planeForScreen(app.screen));
   });
   $('opt-sens').value = String(s.sensitivity);
   $('opt-sens-val').textContent = Number(s.sensitivity).toFixed(1);
@@ -674,9 +675,27 @@ function showOnlineResults() {
 }
 
 // ---------- Juego ----------
+/** Aplica la calidad gráfica al vuelo: reconstruye mundo y render sin tocar la partida. */
+function applyQualityLive() {
+  const s = app.session;
+  if (!s || !app.config) return false;
+  const q = qualityParams(activeTier());
+  const world = getWorld(s.world.key, q);
+  s.setWorld(world);
+  app.renderer.setWorld(world, q);
+  app.renderer.setSize(window.innerWidth, window.innerHeight);
+  app.fps.degrade = 0;
+  app.fps.acc = 0;
+  app.fps.n = 0;
+  app.fps.t = 0;
+  s.notice(`CALIDAD: ${activeTier().toUpperCase()}`, 1.8);
+  return true;
+}
+
 function startGame(config, meta) {
   stopShowcase();
   closeOverlays();
+  app.optionsBack = null;
   if (app.session) {
     app.session.dispose();
     app.session = null;
@@ -1050,6 +1069,14 @@ function bindUI() {
       app.audio.resume();
       app.audio.uiClick();
       const go = el.dataset.go;
+      if (go === 'menu' && app.optionsBack === 'pause' && app.session && app.config) {
+        // Volver de Opciones a la pausa de la partida en curso
+        app.optionsBack = null;
+        showScreen('play');
+        $('pause-overlay').classList.remove('hidden');
+        return;
+      }
+      if (go === 'options' && app.screen !== 'play' && app.screen !== 'options') app.optionsBack = null;
       if (go === 'menu') {
         if (app.online.room && app.screen === 'online') await leaveRoom(true);
         showScreen('menu');
@@ -1153,6 +1180,13 @@ function bindUI() {
   $('pause-resume').addEventListener('click', resumeGame);
   $('pause-restart').addEventListener('click', restartGame);
   $('pause-exit').addEventListener('click', exitToMenu);
+  $('pause-options').addEventListener('click', () => {
+    if (app.screen !== 'play' || !app.session) return;
+    app.optionsBack = 'pause';
+    $('pause-overlay').classList.add('hidden');
+    showScreen('options');
+    renderOptions();
+  });
 
   // Resultados
   $('res-next').addEventListener('click', () => {

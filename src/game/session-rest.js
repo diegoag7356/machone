@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { clamp } from '../core/rng.js';
 import { stepFlight } from './flight.js';
+import { Effects } from './effects.js';
 import { formatClock } from '../core/format.js';
 import { computeShake, shakeOffsets, vaporIntensity, engineDamage, sprayIntensity } from './immersion.js';
 
@@ -404,6 +405,16 @@ export const restMethods = {
     const sprayNow = sprayIntensity({ altAbove, speed: st.speed });
     const keys = this.input.keys;
     const firingNow = p.alive && (this.input.mouseFire || this.input.touchFire || (keys && keys.has('KeyJ')));
+    // estela de choque de una explosión cercana (luz de la explosión + distancia)
+    const fx = this.effects;
+    const blast = fx.lightLife > 0 ? (fx.lightLife / fx.lightMax) * clamp(1 - fx.light.position.distanceTo(st.pos) / 1300, 0, 1) : 0;
+    // fogonazo y sacudida al derribar: se detecta el cambio en el contador de bajas
+    if (this._seenKills == null) this._seenKills = p.kills;
+    if (p.kills > this._seenKills) {
+      this._seenKills = p.kills;
+      this.killFlash = 1;
+    }
+    if (this.killFlash > 0) this.killFlash = Math.max(0, this.killFlash - dt * 2.4);
     const shake = computeShake({
       speedNorm: st.speed / p.spec.maxSpeed,
       ab: st.ab && p.alive,
@@ -411,6 +422,7 @@ export const restMethods = {
       hitFlash: p.hitFlash,
       gLoad: st.gLoad,
       spray: sprayNow,
+      blast,
     });
     const off = shakeOffsets(shake.rot, shake.trans, this.time);
 
@@ -481,14 +493,14 @@ export const restMethods = {
     }
     // vapor en las puntas de ala y cono transónico
     const vap = vaporIntensity({ speed: st.speed, maxSpeed: p.spec.maxSpeed, gLoad: st.gLoad, ab: st.ab, stalled: st.stalled });
-    if (vap > 0.08) {
+    if (vap > 0.05) {
       this.vaporT -= dt;
       if (this.vaporT <= 0) {
-        this.vaporT = 0.028;
+        this.vaporT = 0.024;
         const span = p.jetDef.visual.span * 0.5 - 0.5;
         const q = st.quat;
-        const size = 1.5 + vap * 2.4;
-        const alpha = 0.16 + vap * 0.36;
+        const size = 1.4 + vap * 2.2;
+        const alpha = 0.14 + vap * 0.34;
         const dv = [st.vel.x * 0.12, st.vel.y * 0.12, st.vel.z * 0.12];
         _v1.set(span, 0.06, 0.3).applyQuaternion(q).add(st.pos);
         this.effects.vapor(_v1, size, alpha, dv);
@@ -588,7 +600,34 @@ export const restMethods = {
         kills: p.kills,
         locked: !!(p.lockTarget && p.lockProg >= p.spec.lockTime),
         phase: this.phase,
+        killFlash: this.killFlash || 0,
       });
     }
+  },
+
+  /**
+   * Cambia la escena en caliente (cambio de calidad en Opciones) sin perder la partida:
+   * mueve grupo, cabina y efectos a la escena nueva y deja el vuelo, bots y online intactos.
+   */
+  setWorld(world) {
+    if (!world || world === this.world) return false;
+    const old = this.world;
+    old.scene.remove(this.group);
+    old.scene.remove(this.cockpit.group);
+    this.effects.dispose();
+    for (const m of this.missiles) {
+      this.group.remove(m.mesh);
+      this.group.remove(m.glow);
+      m.glowMat.dispose();
+    }
+    this.missiles.length = 0;
+    this.decoys.length = 0;
+    this.bullets.length = 0;
+    this.world = world;
+    this.scene = world.scene;
+    this.scene.add(this.group);
+    this.scene.add(this.cockpit.group);
+    this.effects = new Effects(this.scene);
+    return true;
   },
 };

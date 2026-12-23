@@ -105,7 +105,22 @@ export class Effects {
   explosion(pos, scale = 1) {
     const p = [pos.x, pos.y, pos.z];
     // destello inicial
-    this.spawn({ pos: p, life: 0.12, size0: 16 * scale, size1: 50 * scale, color: 0xfff4d0, opacity: 1 });
+    this.spawn({ pos: p, life: 0.16, size0: 18 * scale, size1: 64 * scale, color: 0xffeebc, opacity: 0.95 });
+    // núcleo incandescente (muy corto, se ve desde lejos)
+    for (let i = 0; i < 5; i++) {
+      const a = Math.random() * Math.PI * 2;
+      this.spawn({
+        pos: [p[0], p[1], p[2]],
+        vel: [Math.cos(a) * rnd(4, 16) * scale, rnd(-6, 12) * scale, Math.sin(a) * rnd(4, 16) * scale],
+        life: rnd(0.18, 0.34),
+        size0: rnd(12, 18) * scale,
+        size1: rnd(26, 40) * scale,
+        color: i % 2 ? 0xffe09a : 0xffa848,
+        opacity: 0.9,
+        drag: 1.6,
+        fadePow: 0.85,
+      });
+    }
     // bola de fuego: muchos puffs medianos en vez de un disco gigante
     for (let i = 0; i < 18; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -130,11 +145,11 @@ export class Effects {
       this.spawn({
         pos: [p[0] + (Math.random() - 0.5) * 6 * scale, p[1] + rnd(-2, 4) * scale, p[2] + (Math.random() - 0.5) * 6 * scale],
         vel: [Math.cos(a) * sp, rnd(2, 10), Math.sin(a) * sp],
-        life: rnd(1.0, 2.3),
+        life: rnd(1.4, 3.0),
         size0: 9 * scale,
-        size1: rnd(28, 52) * scale,
+        size1: rnd(34, 64) * scale,
         color: i % 3 === 0 ? 0x1c1c20 : 0x33353a,
-        opacity: 0.62,
+        opacity: 0.68,
         additive: false,
         tex: i % 2 ? 'cloud1' : 'cloud2',
         drag: 1.1,
@@ -144,13 +159,31 @@ export class Effects {
     // chispas y restos
     this.sparks(pos, 0xffd27a, Math.round(10 * scale), 1.2 * scale);
     this._debris(p, scale);
-    // onda de choque
-    this.spawn({ pos: p, life: 0.3, size0: 8 * scale, size1: 64 * scale, color: 0xffd9a0, opacity: 0.42, tex: 'ring', grow: 0.6 });
+    // ascuas que salen despedidas y caen
+    for (let i = 0; i < 8; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = rnd(16, 46) * scale;
+      this.spawn({
+        pos: [p[0], p[1], p[2]],
+        vel: [Math.cos(a) * sp, rnd(-8, 30) * scale, Math.sin(a) * sp],
+        life: rnd(0.55, 1.15),
+        size0: 4.2 * scale,
+        size1: 1.6 * scale,
+        color: 0xffb050,
+        opacity: 0.95,
+        drag: 0.7,
+        gravity: 16,
+        fadePow: 0.7,
+      });
+    }
+    // doble onda de choque: una rápida y otra amplia que se abre despacio
+    this.spawn({ pos: p, life: 0.3, size0: 8 * scale, size1: 68 * scale, color: 0xffe2b0, opacity: 0.55, tex: 'ring', grow: 0.6 });
+    this.spawn({ pos: p, life: 0.62, size0: 12 * scale, size1: 130 * scale, color: 0xffd9a0, opacity: 0.26, tex: 'ring', grow: 0.75 });
     this.light.position.set(p[0], p[1] + 4, p[2]);
-    this.lightPeak = 45 * scale;
+    this.lightPeak = 72 * scale;
     this.light.intensity = this.lightPeak;
-    this.lightLife = 0.34;
-    this.lightMax = 0.34;
+    this.lightLife = 0.46;
+    this.lightMax = 0.46;
   }
 
   _debris(p, scale) {

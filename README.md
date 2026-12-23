@@ -32,7 +32,7 @@ Para el online, copia `.env.example` a `.env.local` y rellena `VITE_SUPABASE_URL
 | Pausa | P o Esc | Botón ❚❚ |
 | Sonido | M | Botón de sonido en Opciones |
 
-Ajustes en **Opciones**: indicativo, sonido sí/no, calidad gráfica (Automática, Alta, Media, Baja), sensibilidad y eje Y invertido. También puedes forzar la calidad con `?calidad=alta`, `?calidad=media` o `?calidad=baja` en la URL.
+Ajustes en **Opciones**: indicativo, sonido sí/no, calidad gráfica (Automática, Alta, Media, Baja), sensibilidad y eje Y invertido. El cambio de calidad se aplica al momento, sin salir de la partida (también desde la pausa). También puedes forzar la calidad con `?calidad=alta`, `?calidad=media` o `?calidad=baja` en la URL.
 
 ## Modos
 
@@ -51,10 +51,10 @@ Ajustes en **Opciones**: indicativo, sonido sí/no, calidad gráfica (Automátic
 
 ## Inmersión y rendimiento
 
-- **Efectos de vuelo**: vapor en las puntas de ala y cono transónico al maniobrar fuerte, postcombustidor con núcleo y diamantes de choque, trazadoras (cruz de quads alineados con la velocidad), impactos con chispas, explosiones con bola de fuego, humo, restos y onda de choque, humo y fuego en el avión dañado, rocío de mar o polvo al volar bajo, y fogonazos en la boca del cañón.
-- **Cámara y sonido**: sacudida por velocidad, postcombustidor, disparos y daños; motor, viento, compresor, cañón, misil, explosión y avisos procedurales con WebAudio.
-- **Cabina**: asiento, palanca, gases, pedales, asa de eyección, luces de aviso vivas, MFD de radar y mapa táctico, pantalla de radio con datos reales (misión, rumbo, velocidad, altitud, tiempo, objetivo), desgaste y cristal con reflejos del cielo.
-- **Mundo**: nubes en capas con billboards instanciados (3 draw calls por capa), niebla por chunks, reflejos de cielo en `scene.environment`, y espuma/brillo solar suavizados en el mar.
+- **Efectos de vuelo**: vapor en las puntas de ala y cono transónico al maniobrar fuerte, postcombustidor con núcleo y diamantes de choque, trazadoras (cruz de quads alineados con la velocidad), impactos con chispas, explosiones con flash, núcleo incandescente, bola de fuego, humo, ascuas, restos y doble onda de choque, humo y fuego en el avión dañado, rocío de mar o polvo al volar bajo, y fogonazos en la boca del cañón.
+- **Cámara y sonido**: sacudida por velocidad, postcombustidor, disparos, daños y explosiones cercanas; motor, viento, compresor, cañón, misil, explosión y avisos procedurales con WebAudio.
+- **Cabina**: asiento, palanca, gases, pedales, asa de eyección, luces de aviso vivas, MFD de radar y mapa táctico, pantalla de radio con datos reales (misión, rumbo, velocidad, altitud, tiempo, objetivo), desgaste, cristal con reflejos del cielo y suciedad en los bordes, y fogonazo cálido en el cristal al derribar.
+- **Mundo**: nubes en capas con billboards instanciados (3 draw calls por capa), niebla por chunks, reflejos de cielo en `scene.environment`, y espuma/brillo solar suavizados en el mar, con rizo fino cerca de la cámara; terreno con textura de grano y relieve sin más triángulos.
 - **LOD y draw calls**: las piezas estáticas de cada caza se fusionan por material al construirlo (de ~80 mallas a ~15), el tren se oculta al retraerse, y en los GLB remotos el interior solo se dibuja por debajo de 950 m.
 
 ## Créditos de modelos 3D
@@ -80,9 +80,10 @@ src/
     remotemap.js        mapa avión -> GLB y crédito CC BY
     cockpit.js          cabina, MFD (radar y mapa), HUD en cristal, espejos
     effects.js          partículas, explosiones, trazadoras, bengalas
-    immersion.js        vibración de cámara, vapor, humo y rocío
     renderer.js         renderer + postprocesado (ACES, bloom)
-    session-base.js     simulación: jugador, bots, armas, objetivos, puertas, cámara
+    session-base.js     simulación: clase base (constructor, vuelo, armas, daño, cuentas)
+    session-rest.js     mixin de sesión: bots, online, puertas, cámara, estelas, cabina
+    session.js          sesión completada con los aviones GLB de los pilotos remotos
     missions.js         campaña, duelos, carreras
     course.js           circuitos deterministas de puertas
     showcase.js         fondo animado de los menús

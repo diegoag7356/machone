@@ -58,9 +58,13 @@ export function createOcean({ size = 24000, seg = 96, y = 0, deep = 0x16406a, sh
         vec2 d4 = vec2(0.06, -0.036); d += d4 * cos(dot(p, d4) - t * 2.2) * 0.1;
         // rizado fino (se apaga con la distancia para evitar aliasing)
         float dist = length(cameraPosition - vWorld);
-        float closeK = 1.0 - smoothstep(200.0, 1800.0, dist);
+        float closeK = 1.0 - smoothstep(240.0, 1600.0, dist);
         vec2 d5 = vec2(0.19, 0.11); d += d5 * cos(dot(p, d5) + t * 3.4) * 0.07 * closeK;
         vec2 d6 = vec2(-0.14, 0.23); d += d6 * cos(dot(p, d6) - t * 4.1) * 0.05 * closeK;
+        // rizado muy fino solo a pocos cientos de metros (se ve desde la cabina al volar bajo)
+        float close2 = 1.0 - smoothstep(70.0, 460.0, dist);
+        vec2 d7 = vec2(0.42, -0.31); d += d7 * cos(dot(p, d7) + t * 5.6) * 0.036 * close2;
+        vec2 d8 = vec2(-0.37, 0.46); d += d8 * cos(dot(p, d8) - t * 6.3) * 0.028 * close2;
         return normalize(vec3(-d.x * uWave * 3.2, 1.0, -d.y * uWave * 3.2));
       }
 
@@ -73,6 +77,9 @@ export function createOcean({ size = 24000, seg = 96, y = 0, deep = 0x16406a, sh
         float r2 = 0.5 + 0.5 * sin(vWorld.x * -0.12 + vWorld.z * 0.23 + uTime * 2.1);
         float fadeRipple = 1.0 - smoothstep(1500.0, 6000.0, dist);
         n = normalize(n + vec3((r1 - 0.5) * 0.24, 0.0, (r2 - 0.5) * 0.24) * fadeRipple);
+        // cerca del avión el agua se ve más picada (manchas de rizo y espuma fina)
+        float closeNear = 1.0 - smoothstep(70.0, 460.0, dist);
+        n = normalize(n + vec3((r1 - 0.5) * 0.13, 0.0, (r2 - 0.5) * 0.13) * closeNear);
 
         float ndv = clamp(dot(n, V), 0.0, 1.0);
         float fres = 0.02 + 0.62 * pow(max(1.0 - ndv, 0.0), 4.0);
@@ -98,6 +105,8 @@ export function createOcean({ size = 24000, seg = 96, y = 0, deep = 0x16406a, sh
         float sw = swell(vWorld.xz, uTime) + (r1 - 0.5) * 0.9 + (r2 - 0.5) * 0.55;
         float crest = smoothstep(1.02, 1.5, sw);
         float foam = crest * crest * 0.085 * (1.0 - smoothstep(120.0, 700.0, dist));
+        // velos de espuma fina en la superficie cercana
+        foam += closeNear * smoothstep(0.68, 0.9, r1 * 0.62 + r2 * 0.38) * 0.03;
 
         // estela del avión al volar bajo: revuelo circular que crece detrás y espuma en los bordes
         if (uWakeK > 0.001) {

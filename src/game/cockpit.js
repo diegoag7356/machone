@@ -49,6 +49,53 @@ function interiorWear() {
   return _wearTex;
 }
 
+// Suciedad del cristal: polvo, chorretones y marcas de dedos en los bordes (el centro queda limpio).
+let _glassDirt = null;
+function glassDirt() {
+  if (_glassDirt) return _glassDirt;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgb(64,64,64)';
+  g.fillRect(0, 0, 256, 128);
+  let seed = 4241;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const veil = g.createRadialGradient(128, 78, 26, 128, 78, 150);
+  veil.addColorStop(0, 'rgba(64,64,64,0)');
+  veil.addColorStop(1, 'rgba(214,214,214,0.6)');
+  g.fillStyle = veil;
+  g.fillRect(0, 0, 256, 128);
+  for (let i = 0; i < 26; i++) {
+    const x = rnd() * 256;
+    const y = rnd() * 46;
+    const len = 18 + rnd() * 62;
+    const dx = (rnd() - 0.5) * 12;
+    const lg = g.createLinearGradient(x, y, x + dx, y + len);
+    lg.addColorStop(0, 'rgba(238,238,238,0.34)');
+    lg.addColorStop(1, 'rgba(238,238,238,0)');
+    g.strokeStyle = lg;
+    g.lineWidth = 0.8 + rnd() * 1.8;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + dx, y + len);
+    g.stroke();
+  }
+  for (let i = 0; i < 16; i++) {
+    g.strokeStyle = `rgba(240,240,240,${0.1 + rnd() * 0.16})`;
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.ellipse(rnd() * 256, 20 + rnd() * 88, 4 + rnd() * 9, 7 + rnd() * 12, rnd() * 3, 0, Math.PI * 2);
+    g.stroke();
+  }
+  for (let i = 0; i < 170; i++) {
+    g.fillStyle = `rgba(232,232,232,${0.08 + rnd() * 0.2})`;
+    g.fillRect(rnd() * 256, rnd() * 128, 1 + rnd() * 1.5, 1 + rnd() * 1.5);
+  }
+  _glassDirt = new THREE.CanvasTexture(c);
+  return _glassDirt;
+}
+
 export function createCockpit() {
   const group = new THREE.Group();
   const wear = interiorWear();
@@ -246,6 +293,22 @@ export function createCockpit() {
   hudGlass.renderOrder = 20;
   group.add(hudGlass);
 
+  // Fogonazo cálido en el cristal al derribar (degradado suave, sin bordes)
+  const fc = document.createElement('canvas');
+  fc.width = fc.height = 64;
+  const fg = fc.getContext('2d');
+  const fgr = fg.createRadialGradient(32, 32, 2, 32, 32, 32);
+  fgr.addColorStop(0, 'rgba(255,255,255,1)');
+  fgr.addColorStop(0.45, 'rgba(255,255,255,0.42)');
+  fgr.addColorStop(1, 'rgba(255,255,255,0)');
+  fg.fillStyle = fgr;
+  fg.fillRect(0, 0, 64, 64);
+  const flashMat = new THREE.MeshBasicMaterial({ color: 0xffd49a, map: new THREE.CanvasTexture(fc), transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const killFlashPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 1.4), flashMat);
+  killFlashPlane.position.set(0, -0.05, -0.9);
+  killFlashPlane.renderOrder = 21;
+  group.add(killFlashPlane);
+
   // ---------- Consolas laterales con palancas ----------
   for (const sx of [-1, 1]) {
     const side = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.5, 1.15), shellMat);
@@ -382,9 +445,10 @@ export function createCockpit() {
     metalness: 0.88,
     roughness: 0.06,
     transparent: true,
-    opacity: 0.1,
+    opacity: 0.17,
+    alphaMap: glassDirt(),
     depthWrite: false,
-    envMapIntensity: 1.9,
+    envMapIntensity: 2.3,
     side: THREE.DoubleSide,
   });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), glassMat);
@@ -476,7 +540,11 @@ export function createCockpit() {
     liveLights.stall.opacity = h.stalled ? (blink ? 1 : 0.25) : 0.14;
     liveLights.gear.opacity = h.phase === 'launch' ? 1 : 0.14;
     // El proyector del HUD brilla más con postquemador
-          projGlass.material.opacity = h.ab ? 0.5 : 0.28;
+    projGlass.material.opacity = h.ab ? 0.5 : 0.28;
+    // Fogonazo del cristal al derribar y tira de luces del panel con latido suave
+    flashMat.opacity = (h.killFlash || 0) * 0.5;
+    const pulse = 0.84 + 0.16 * Math.sin(t * 5.2 + (h.ab ? 2.3 : 0));
+    stripMat.color.setRGB(0.43 * pulse, pulse, 0.65 * pulse);
     fill.intensity = 0.62 + (h.hpFrac != null && h.hpFrac < 0.35 ? (blink ? 0.18 : 0) : 0);
     glowLight.intensity = 0.24 + (h.ab ? 0.12 : 0);
   }
@@ -511,7 +579,7 @@ export function createCockpit() {
   // material en una sola geometría, la vista de cabina pasa de ~250 a ~20 draw calls
   // sin cambiar ni un pixel del resultado.
   group.updateMatrixWorld(true);
-  const dyn = new Set([hudGlass, projGlass, dome, radio, gauges]);
+  const dyn = new Set([hudGlass, projGlass, dome, radio, gauges, killFlashPlane]);
   throttle.traverse((o) => dyn.add(o));
   stick.traverse((o) => dyn.add(o));
   for (const l of lightMeshes) dyn.add(l);

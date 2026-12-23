@@ -126,7 +126,7 @@ export function createStorm(q = {}) {
 
   state.update = (dt, time, camera, focus) => {
     sky.group.position.copy(camera.position);
-    ocean.update(time);
+    ocean.update(time, focus);
     lowDeck.update(time);
     highDeck.update(time);
     carrier.update(dt, time);

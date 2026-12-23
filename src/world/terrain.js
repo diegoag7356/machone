@@ -1,5 +1,44 @@
-// Malla de terreno con colores por vértice (altura y pendiente).
+// Malla de terreno con colores por vértice (altura y pendiente) y una textura de grano que da
+// detalle de cerca sin cargar más triángulos.
 import * as THREE from 'three';
+
+let _grain = null;
+function terrainGrain() {
+  if (_grain) return _grain;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgb(236,236,236)';
+  g.fillRect(0, 0, 128, 128);
+  let seed = 733;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  // motas de tierra y hierba
+  for (let i = 0; i < 950; i++) {
+    const v = 190 + Math.floor(rnd() * 66);
+    g.fillStyle = `rgba(${v},${v},${v},${0.22 + rnd() * 0.35})`;
+    const s = 1 + rnd() * 5;
+    g.fillRect(rnd() * 128, rnd() * 128, s, s * (0.5 + rnd()));
+  }
+  // surcos y roderas finas
+  for (let i = 0; i < 70; i++) {
+    const v = rnd() < 0.5 ? 176 : 252;
+    g.strokeStyle = `rgba(${v},${v},${v},0.16)`;
+    g.lineWidth = 0.8;
+    g.beginPath();
+    const x = rnd() * 128;
+    const y = rnd() * 128;
+    g.moveTo(x, y);
+    g.lineTo(x + (rnd() - 0.5) * 26, y + (rnd() - 0.5) * 26);
+    g.stroke();
+  }
+  _grain = new THREE.CanvasTexture(c);
+  _grain.wrapS = THREE.RepeatWrapping;
+  _grain.wrapT = THREE.RepeatWrapping;
+  _grain.colorSpace = THREE.SRGBColorSpace;
+  _grain.anisotropy = 4;
+  return _grain;
+}
 
 /**
  * @param {object} o
@@ -32,7 +71,11 @@ export function buildTerrain({ size, seg, heightAt, colorAt }) {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.0 });
+  const grain = terrainGrain().clone();
+  grain.needsUpdate = true;
+  const rep = Math.max(8, Math.round(seg / 1.5));
+  grain.repeat.set(rep, rep);
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: grain, bumpMap: grain, bumpScale: 0.6, roughness: 0.96, metalness: 0.0 });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   return mesh;

@@ -13,6 +13,11 @@ describe('inmersión: vibración de cámara', () => {
     expect(firing.rot).toBeGreaterThan(base.rot);
     expect(hit.trans).toBeGreaterThan(firing.trans);
     expect(computeShake({ speedNorm: 99, ab: true, firing: true, hitFlash: 5, gLoad: 80 }).trans).toBeLessThan(4);
+    // una explosión cercana sacude más que el vuelo normal
+    const blast = computeShake({ speedNorm: 0.5, blast: 1 });
+    expect(blast.trans).toBeGreaterThan(base.trans * 2);
+    expect(blast.rot).toBeGreaterThan(base.rot * 2);
+    expect(computeShake({ speedNorm: 0.5, blast: -3 }).trans).toBeCloseTo(base.trans, 5);
   });
   it('los desplazamientos son finitos y acotados', () => {
     const s = computeShake({ speedNorm: 1, ab: true, firing: true, hitFlash: 0.5, gLoad: 3 });
@@ -42,6 +47,8 @@ describe('inmersión: superficies de control', () => {
 describe('inmersión: vapor, daño, tren y rocío', () => {
   it('vapor: cero en crucero suave, alto en maniobra fuerte o transónico', () => {
     expect(vaporIntensity({ speed: 90, maxSpeed: 220, gLoad: 1.2 })).toBe(0);
+    // un viraje fuerte ya deja estela en las puntas de ala
+    expect(vaporIntensity({ speed: 150, maxSpeed: 220, gLoad: 2.0 })).toBeGreaterThan(0.1);
     expect(vaporIntensity({ speed: 120, maxSpeed: 220, gLoad: 4 })).toBeGreaterThan(0.25);
     expect(vaporIntensity({ speed: 205, maxSpeed: 220, gLoad: 1.5 })).toBeGreaterThan(0.4);
     expect(vaporIntensity({ speed: 200, maxSpeed: 220, gLoad: 4, ab: true, stalled: true })).toBeLessThanOrEqual(1);

@@ -328,7 +328,7 @@ export function createNYC(q = {}, night = false) {
 
   state.update = (dt, time, camera, focus) => {
     sky.group.position.copy(camera.position);
-    ocean.update(time);
+    ocean.update(time, focus);
     clouds.update(time);
     carrier.update(dt, time);
     if (focus) {

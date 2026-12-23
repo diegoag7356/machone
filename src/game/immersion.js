@@ -6,7 +6,7 @@ import { clamp } from '../core/rng.js';
  * Amplitud de la vibración de cámara.
  * @returns {{rot:number, trans:number}} radianes (rotación) y metros (posición)
  */
-export function computeShake({ speedNorm = 0, ab = false, firing = false, hitFlash = 0, gLoad = 1, spray = 0 } = {}) {
+export function computeShake({ speedNorm = 0, ab = false, firing = false, hitFlash = 0, gLoad = 1, spray = 0, blast = 0 } = {}) {
   const speed = clamp(speedNorm, 0, 1.3);
   const g = Math.max(1, gLoad || 1);
   const pos = clamp(hitFlash, 0, 1) || 0;
@@ -14,6 +14,10 @@ export function computeShake({ speedNorm = 0, ab = false, firing = false, hitFla
   let trans = 0.015 * speed + (ab ? 0.06 : 0) + (firing ? 0.045 : 0) + pos * 0.32 + spray * 0.16;
   rot += (g - 1) * 0.0006;
   trans += (g - 1) * 0.012;
+  // onda expansiva de una explosión cercana (0..1)
+  const b = clamp(blast, 0, 1) || 0;
+  rot += b * 0.0038;
+  trans += b * 0.24;
   return { rot, trans };
 }
 
@@ -42,7 +46,7 @@ export function controlDeflection({ pitch = 0, roll = 0, yaw = 0, authority = 1 
 export function vaporIntensity({ speed = 0, maxSpeed = 220, gLoad = 1, ab = false, stalled = false } = {}) {
   const v = clamp(speed / Math.max(1, maxSpeed), 0, 1.3);
   const transonic = clamp((v - 0.7) / 0.24, 0, 1);
-  const highG = clamp((Math.abs(gLoad) - 2.0) / 2.0, 0, 1);
+  const highG = clamp((Math.abs(gLoad) - 1.55) / 1.75, 0, 1);
   const stallMist = stalled ? 0.45 : 0;
   let x = Math.max(highG * (0.35 + 0.65 * v), transonic * 0.85, stallMist * (0.5 + 0.5 * v));
   if (ab) x = Math.max(x, 0.14 * v);
