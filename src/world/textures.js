@@ -71,10 +71,10 @@ export function cloudTexture(variant = 0) {
         const y = h / 2 + Math.sin(a) * r * 0.42 - 24;
         puff(x, y, 18 + rnd() * 24, 252, 0.42, 215);
       }
-      // velo general para que no se vean los bordes de los círculos
+      // velo general suave para que no se vean los bordes de los círculos
       const veil = ctx.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, w * 0.5);
-      veil.addColorStop(0, 'rgba(244,246,250,0.12)');
-      veil.addColorStop(0.65, 'rgba(236,240,248,0.05)');
+      veil.addColorStop(0, 'rgba(244,246,250,0.06)');
+      veil.addColorStop(0.65, 'rgba(236,240,248,0.02)');
       veil.addColorStop(1, 'rgba(230,236,248,0)');
       ctx.fillStyle = veil;
       ctx.fillRect(0, 0, w, h);

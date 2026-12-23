@@ -1,4 +1,5 @@
 // Sonido sintetizado con WebAudio. Se puede jugar sin sonido: todo es opcional.
+// Motor con turbina + ruido de viento, cañón, misiles, explosiones y avisos.
 export class GameAudio {
   constructor() {
     this.ctx = null;
@@ -17,9 +18,21 @@ export class GameAudio {
       this.ctx = new AC();
       this.master = this.ctx.createGain();
       this.master.gain.value = 0.32;
-      this.master.connect(this.ctx.destination);
+      // compresor suave para que nada sature
+      try {
+        const comp = this.ctx.createDynamicsCompressor();
+        comp.threshold.value = -16;
+        comp.ratio.value = 5;
+        comp.attack.value = 0.004;
+        comp.release.value = 0.18;
+        this.master.connect(comp);
+        comp.connect(this.ctx.destination);
+        this.comp = comp;
+      } catch {
+        this.master.connect(this.ctx.destination);
+      }
       // buffer de ruido
-      const len = this.ctx.sampleRate * 1.2;
+      const len = this.ctx.sampleRate * 1.4;
       const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const d = buf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
@@ -46,6 +59,7 @@ export class GameAudio {
     this.ensure();
     if (!this.ctx || this.engine) return;
     const ctx = this.ctx;
+    // turbina: diente de sierra + triángulo
     const osc = ctx.createOscillator();
     osc.type = 'sawtooth';
     osc.frequency.value = 70;
@@ -58,25 +72,50 @@ export class GameAudio {
     filt.Q.value = 0.8;
     const g = ctx.createGain();
     g.gain.value = 0.0;
+    // zumbido grave del reactor
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.value = 46;
+    const subGain = ctx.createGain();
+    subGain.gain.value = 0.0;
+    // ruido de escape / postquemador
     const nz = ctx.createBufferSource();
     nz.buffer = this.noiseBuf;
     nz.loop = true;
     const nzFilt = ctx.createBiquadFilter();
     nzFilt.type = 'bandpass';
     nzFilt.frequency.value = 300;
+    nzFilt.Q.value = 0.7;
     const nzGain = ctx.createGain();
     nzGain.gain.value = 0;
+    // viento: otro ruido, más agudo, según velocidad
+    const wind = ctx.createBufferSource();
+    wind.buffer = this.noiseBuf;
+    wind.loop = true;
+    const windFilt = ctx.createBiquadFilter();
+    windFilt.type = 'lowpass';
+    windFilt.frequency.value = 900;
+    windFilt.Q.value = 0.4;
+    const windGain = ctx.createGain();
+    windGain.gain.value = 0;
     osc.connect(filt);
     osc2.connect(filt);
     filt.connect(g);
     g.connect(this.master);
+    sub.connect(subGain);
+    subGain.connect(this.master);
     nz.connect(nzFilt);
     nzFilt.connect(nzGain);
     nzGain.connect(this.master);
+    wind.connect(windFilt);
+    windFilt.connect(windGain);
+    windGain.connect(this.master);
     osc.start();
     osc2.start();
+    sub.start();
     nz.start();
-    this.engine = { osc, osc2, filt, g, nz, nzFilt, nzGain };
+    wind.start();
+    this.engine = { osc, osc2, filt, g, sub, subGain, nz, nzFilt, nzGain, wind, windFilt, windGain };
   }
 
   stopEngine() {
@@ -86,9 +125,13 @@ export class GameAudio {
     try {
       e.osc.stop();
       e.osc2.stop();
+      e.sub.stop();
       e.nz.stop();
+      e.wind.stop();
       e.g.disconnect();
+      e.subGain.disconnect();
       e.nzGain.disconnect();
+      e.windGain.disconnect();
     } catch {
       /* ignorar */
     }
@@ -101,13 +144,19 @@ export class GameAudio {
     const f = 58 + throttle * 55 + (ab ? 46 : 0) + speedNorm * 26;
     e.osc.frequency.setTargetAtTime(f, t, 0.12);
     e.osc2.frequency.setTargetAtTime(f * 2.02, t, 0.12);
+    e.sub.frequency.setTargetAtTime(38 + throttle * 26 + (ab ? 18 : 0), t, 0.15);
     e.filt.frequency.setTargetAtTime(360 + throttle * 420 + (ab ? 700 : 0), t, 0.15);
     e.g.gain.setTargetAtTime(0.1 + throttle * 0.1 + (ab ? 0.12 : 0), t, 0.15);
-    e.nzGain.gain.setTargetAtTime(0.015 + (ab ? 0.09 : 0) + throttle * 0.02, t, 0.15);
-    e.nzFilt.frequency.setTargetAtTime(280 + (ab ? 600 : 0), t, 0.15);
+    e.subGain.gain.setTargetAtTime(0.05 + throttle * 0.07 + (ab ? 0.1 : 0), t, 0.18);
+    e.nzGain.gain.setTargetAtTime(0.015 + (ab ? 0.1 : 0) + throttle * 0.02, t, 0.15);
+    e.nzFilt.frequency.setTargetAtTime(280 + (ab ? 620 : 0), t, 0.15);
+    // viento: sube con la velocidad
+    const sp = Math.max(0, Math.min(1.25, speedNorm));
+    e.windGain.gain.setTargetAtTime(0.01 + sp * sp * 0.085 + (ab ? 0.02 : 0), t, 0.2);
+    e.windFilt.frequency.setTargetAtTime(500 + sp * 1600 + (ab ? 400 : 0), t, 0.2);
   }
 
-  _noise(dur, freq, q, gain, type = 'bandpass') {
+  _noise(dur, freq, q, gain, type = 'bandpass', sweepTo = null) {
     if (!this.enabled) return;
     this.ensure();
     if (!this.ctx || !this.ctx.createBufferSource) return;
@@ -122,6 +171,7 @@ export class GameAudio {
     const t = ctx.currentTime;
     g.gain.setValueAtTime(gain, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + dur);
     src.connect(f);
     f.connect(g);
     g.connect(this.master);
@@ -129,63 +179,72 @@ export class GameAudio {
     src.stop(t + dur + 0.05);
   }
 
-  _tone(freq, dur, gain, type = 'sine', slideTo = null) {
+  _tone(freq, dur, gain, type = 'sine', slideTo = null, delay = 0) {
     if (!this.enabled) return;
     this.ensure();
     if (!this.ctx) return;
     const ctx = this.ctx;
     const o = ctx.createOscillator();
     o.type = type;
-    o.frequency.value = freq;
+    const t = ctx.currentTime + delay;
+    o.frequency.setValueAtTime(freq, t);
     const g = ctx.createGain();
-    const t = ctx.currentTime;
-    g.gain.setValueAtTime(gain, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
     o.connect(g);
     g.connect(this.master);
-    o.start();
-    o.stop(t + dur + 0.05);
+    o.start(t);
+    o.stop(t + dur + 0.06);
   }
 
   gun() {
-    this._noise(0.07, 1400, 0.9, 0.22, 'highpass');
-    this._tone(130, 0.05, 0.08, 'square', 70);
+    this._noise(0.06, 1900, 0.8, 0.2, 'highpass');
+    this._noise(0.09, 340, 1.1, 0.16, 'bandpass');
+    this._tone(150, 0.05, 0.09, 'square', 68);
   }
 
   missile() {
-    this._noise(1.1, 900, 0.7, 0.3);
-    this._tone(220, 0.8, 0.08, 'sawtooth', 80);
+    this._noise(1.3, 500, 0.6, 0.26, 'bandpass', 2200);
+    this._tone(240, 0.9, 0.08, 'sawtooth', 74);
+    this._noise(0.18, 120, 0.7, 0.2, 'lowpass');
   }
 
   explosion(scale = 1) {
-    this._noise(0.9 * Math.min(1.4, scale), 160, 0.6, 0.55, 'lowpass');
-    this._tone(70, 0.5, 0.3, 'sine', 32);
+    const d = Math.min(1.6, scale);
+    this._noise(1.1 * d, 220, 0.5, 0.62, 'lowpass', 55);
+    this._noise(0.25, 1600, 0.6, 0.28, 'bandpass');
+    this._tone(78, 0.6, 0.36, 'sine', 28);
+    this._tone(44, 0.9, 0.22, 'triangle', 22, 0.02);
   }
 
   hit() {
-    this._noise(0.12, 2200, 2, 0.16, 'bandpass');
+    this._noise(0.11, 2400, 2, 0.15, 'bandpass');
+    this._tone(190, 0.08, 0.08, 'square', 90);
   }
 
   lockTick() {
-    this._tone(980, 0.06, 0.07, 'square');
+    this._tone(980, 0.05, 0.06, 'square');
   }
 
   lockOn() {
-    this._tone(1320, 0.16, 0.1, 'square');
-    this._tone(1760, 0.22, 0.08, 'square');
+    this._tone(1320, 0.14, 0.09, 'square');
+    this._tone(1760, 0.2, 0.08, 'square', null, 0.13);
   }
 
   warning() {
-    this._tone(620, 0.16, 0.12, 'square');
+    this._tone(640, 0.1, 0.11, 'square');
+    this._tone(640, 0.1, 0.11, 'square', null, 0.14);
   }
 
   uiClick() {
     this._tone(720, 0.05, 0.06, 'triangle');
+    this._tone(1080, 0.04, 0.03, 'triangle', null, 0.03);
   }
 
   gate() {
     this._tone(880, 0.12, 0.09, 'triangle');
-    this._tone(1320, 0.2, 0.08, 'triangle');
+    this._tone(1320, 0.2, 0.08, 'triangle', null, 0.1);
   }
 }
