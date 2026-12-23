@@ -4,6 +4,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { getSkyEnv } from '../world/env.js';
 
 export class ViewRenderer {
   constructor(canvas) {
@@ -40,6 +41,16 @@ export class ViewRenderer {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixelRatio));
     this.renderer.toneMappingExposure = world.exposure || 1;
     if (world.sun) world.sun.castShadow = q.shadows;
+    // Reflejos del cielo y del sol en el cristal y en el metal (entorno generado del cielo).
+    try {
+      const env = getSkyEnv(world.sky);
+      if (env) {
+        world.scene.environment = env;
+        world.scene.environmentIntensity = world.night ? 0.55 : 0.85;
+      }
+    } catch {
+      /* sin entorno: el juego sigue igual */
+    }
     this._setupComposer();
   }
 

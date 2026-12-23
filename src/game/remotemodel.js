@@ -28,14 +28,19 @@ export function loadRemoteGltf(file) {
 function tuneMaterials(root, enemy) {
   const cache = new Map();
   const tint = new THREE.Color(0x8f3a32);
+  // Piezas de interior (se ocultan de lejos: LOD para ahorrar draw calls en móvil).
+  const interior = [];
   root.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = false;
     o.receiveShadow = false;
     // Tren de aterrizaje oculto: los aviones remotos vuelan, ahorra draw calls.
-    if (/^Wheel/i.test(o.name)) {
+    if (/^Wheel/i.test(o.name) || /gear|strut/i.test(o.name)) {
       o.visible = false;
       return;
+    }
+    if (/seat|panel|screen|stick|interior|cockpit_|hud|instrument|pedal/i.test(o.name)) {
+      interior.push(o);
     }
     const src = o.material;
     const list = Array.isArray(src) ? src : [src];
@@ -62,9 +67,10 @@ function tuneMaterials(root, enemy) {
         out.roughness = 0.08;
         out.depthWrite = false;
       } else {
-        out.metalness = /steel|aluminium|dark_metal|nozzle/i.test(name) ? 0.75 : 0.4;
-        out.roughness = isFab ? 0.82 : 0.5;
+        out.metalness = /steel|aluminium|dark_metal|nozzle/i.test(name) ? 0.8 : 0.45;
+        out.roughness = isFab ? 0.82 : 0.42;
         out.depthWrite = true;
+        out.envMapIntensity = /paint|aluminium|steel|canopy|nozzle/i.test(name) ? 1.25 : 1.0;
       }
       if (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.01) {
         out.emissive.copy(m.emissive);
@@ -79,6 +85,7 @@ function tuneMaterials(root, enemy) {
     });
     o.material = Array.isArray(src) ? tuned : tuned[0];
   });
+  return { interior };
 }
 
 function makeFlames(radius, zTail) {
@@ -115,12 +122,17 @@ export function buildRemoteJet(jetDef, { enemy = false, roundel = null, fallback
   let ab = 0;
   let disposed = false;
   let current = fallback;
+  let interior = [];
+  let detailOn = true;
 
   loadRemoteGltf(file)
     .then((src) => {
       if (disposed) return;
       const model = src.clone(true);
-      tuneMaterials(model, enemy);
+      const tuned = tuneMaterials(model, enemy);
+      interior = tuned.interior;
+      detailOn = false;
+      for (const m of interior) m.visible = false;
       // Los GLB miran a +Z; en MachOne el morro es -Z.
       model.rotation.y = Math.PI;
       model.updateMatrixWorld(true);
@@ -163,6 +175,13 @@ export function buildRemoteJet(jetDef, { enemy = false, roundel = null, fallback
     },
     setVisible(v) {
       group.visible = v;
+    },
+    /** LOD: 1 = interior visible (cerca), 0 = solo exterior (lejos o en móvil). */
+    setDetail(level) {
+      const on = !!level;
+      if (on === detailOn) return;
+      detailOn = on;
+      for (const m of interior) m.visible = on;
     },
     dispose() {
       disposed = true;

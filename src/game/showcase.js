@@ -50,6 +50,8 @@ export class Showcase {
     this.jet.group.position.set(pos.x, pos.y + Math.sin(t * 0.4) * 1.6, pos.z);
     _e.set(0.02 + Math.sin(t * 0.33) * 0.03, 0.07, Math.sin(t * 0.45) * 0.3, 'YXZ');
     this.jet.group.quaternion.setFromEuler(_e);
+    this.jet.setControls?.(Math.sin(t * 0.33) * 0.25, Math.sin(t * 0.45) * 0.55, Math.sin(t * 0.45) * 0.2);
+    this.jet.update?.(dt, t + 30);
     const cam = this.view.camera;
     const a = 0.8 + Math.sin(t * 0.11) * 0.55;
     const aspect = cam.aspect || 1.6;
