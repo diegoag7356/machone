@@ -5,7 +5,7 @@ import { getAircraft, AIRCRAFT, ENEMY_POOL } from './aircraft.js';
 import { deriveSpec, createFlightState, stepFlight, segPointDist } from './flight.js';
 import { Effects } from './effects.js';
 import { createCockpit } from './cockpit.js';
-import { buildCourse, courseStart } from './course.js';
+import { buildCourse, courseStart, liftGates } from './course.js';
 import { clamp, mulberry32 } from '../core/rng.js';
 import { glowTexture } from '../world/textures.js';
 import { formatClock } from '../core/format.js';
@@ -137,7 +137,7 @@ export class Session {
 
   buildGates() {
     if (!this.config.gates) return;
-    const defs = buildCourse(courseKey(this.world), this.config.gates, this.config.seed || 1);
+    const defs = liftGates(buildCourse(courseKey(this.world), this.config.gates, this.config.seed || 1), (x, z) => this.world.groundY(x, z));
     this.gateDefs = defs;
     const torusGeo = new THREE.TorusGeometry(27, 1.5, 8, 30);
     const torusFin = new THREE.TorusGeometry(29, 2.0, 8, 30);

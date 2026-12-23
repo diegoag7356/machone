@@ -20,7 +20,7 @@ const $ = (id) => document.getElementById(id);
 const TIPS = [
   'El postquemador gasta más combustible cuanto más aguantas… pero corre que da gusto.',
   'Si suena el fijado, el misil va solo. Tú solo pulsa MISIL.',
-  'Las bengalas engañan a los misiles enemigos. Suéltalos cuando oigas el aviso.',
+  'Las bengalas engañan a los misiles enemigos. Suéltalas cuando oigas el aviso.',
   'En el cañón, las puertas están a ras del río. No mires las paredes.',
   'Nueva York de noche es más bonita desde arriba… y más peligrosa de noche.',
   'Cuando pierdas velocidad, el morro se cae. Baja el morro y acelera para salir de la pérdida.',
@@ -125,6 +125,8 @@ function planeForScreen(name) {
 }
 
 function ensureShowcase(mapKey, planeId) {
+  // Solo el menú principal tiene fondo 3D visible: las subpantallas son opacas.
+  if (app.screen !== 'menu') return;
   if (!app.showcase) app.showcase = new Showcase(app.renderer);
   const key = WORLD_META[mapKey] ? mapKey : 'japon';
   app.showcase.show(key, planeId, qualityParams(activeTier()));
@@ -270,7 +272,9 @@ function renderHangar() {
     ['Misiles', a.stats.mis],
   ];
   $('hangar-stats').innerHTML = rows.map(([l, v]) => `<div class="stat-row"><span>${l}</span><div class="stat-bar"><i style="width:${v * 10}%"></i></div><b>${v}</b></div>`).join('');
-  $('hangar-selected').textContent = a.id === s.plane ? '✓ Es tu caza actual' : '';
+  const sel = $('hangar-selected');
+  sel.textContent = a.id === s.plane ? '✓ Es tu caza actual' : '';
+  sel.style.display = a.id === s.plane ? '' : 'none';
 }
 
 // ---------- Opciones ----------
@@ -779,11 +783,14 @@ function handleLocalFinish(payload) {
     }
     retry = true;
   } else {
-    kicker = meta.kind === 'campaign' ? `MISIÓN ${ROMAN[meta.index]} · ${escapeHtml(meta.mission.name)}` : 'DUELO RÁPIDO';
+    kicker = meta.kind === 'campaign' ? `MISIÓN ${ROMAN[meta.index]} · ${meta.mission.name}` : 'DUELO RÁPIDO';
+    const lastMission = meta.kind === 'campaign' && meta.index === CAMPAIGN.length - 1;
     title = win ? '¡MISIÓN CUMPLIDA!' : 'MISIÓN FALLIDA';
     sub = win
       ? meta.kind === 'campaign'
-        ? 'Siguiente misión desbloqueada. El cielo es tuyo, piloto.'
+        ? lastMission
+          ? 'Campaña completada. El cielo es tuyo, piloto.'
+          : 'Siguiente misión desbloqueada. El cielo es tuyo, piloto.'
         : 'Buen vuelo. ¿Otra ronda?'
       : 'Se acabó el tiempo. Prueba otra vez, que ya casi lo tienes.';
     stats.push({ label: 'Derribos', value: p.kills }, { label: 'Muertes', value: p.deaths }, { label: 'Tiempo', value: formatTime(payload.time) }, { label: 'Caza', value: p.jetDef.name });
@@ -951,11 +958,10 @@ function frame(now) {
         if (o.match.mode === 'duel' && !o.match.finished && app.session.elapsed > o.match.timeLimit) finishOnlineDuel();
       }
       if (!app.resultsOpen) drawHudOnce();
-      else drawHudOnce();
       checkFps(dt);
     }
   } else {
-    if (app.showcase) app.showcase.update(dt);
+    if (app.screen === 'menu' && app.showcase) app.showcase.update(dt);
     if (app.screen === 'online' && app.online.room && app.online.room.isHost) {
       app.online.lobbyAcc += dt;
       if (app.online.lobbyAcc > 1.6) {
@@ -964,7 +970,7 @@ function frame(now) {
       }
     }
   }
-  app.renderer.render(dt);
+  if (app.screen === 'play' || app.screen === 'menu') app.renderer.render(dt);
 }
 
 // ---------- Controles táctiles ----------

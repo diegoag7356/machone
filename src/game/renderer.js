@@ -40,6 +40,8 @@ export class ViewRenderer {
     this.runtimeScale = 1;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixelRatio));
     this.renderer.toneMappingExposure = world.exposure || 1;
+    // Tras una degradada automática hay que volver a activar sombras y bloom al empezar partida.
+    this.renderer.shadowMap.enabled = !!q.shadows;
     if (world.sun) world.sun.castShadow = q.shadows;
     // Reflejos del cielo y del sol en el cristal y en el metal (entorno generado del cielo).
     try {

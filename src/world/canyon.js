@@ -110,7 +110,7 @@ export function createCanyon(q = {}) {
 
   state.update = (dt, time, camera, focus) => {
     sky.group.position.copy(camera.position);
-    ocean.update(time);
+    ocean.update(time, focus);
     clouds.update(time);
     if (focus) {
       sun.target.position.copy(focus);

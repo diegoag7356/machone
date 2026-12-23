@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildCourse, courseStart } from '../src/game/course.js';
+import { buildCourse, courseStart, liftGates } from '../src/game/course.js';
 import { courseSeed } from '../src/net/protocol.js';
 
 describe('circuitos aéreos', () => {
@@ -37,6 +37,24 @@ describe('circuitos aéreos', () => {
       const d = Math.hypot(st.x - gates[0].pos[0], st.y - gates[0].pos[1], st.z - gates[0].pos[2]);
       expect(d).toBeCloseTo(150, 1);
       expect(st.yaw).toBeCloseTo(Math.atan2(-gates[0].dir[0], -gates[0].dir[2]), 3);
+    }
+  });
+
+  it('liftGates sube las puertas enterradas y deja intactas las demás', () => {
+    const gates = [
+      { pos: [0, 100, 0], dir: [0, 0, -1] },
+      { pos: [10, 500, 10], dir: [0, 0, -1] },
+    ];
+    liftGates(gates, () => 200, 60);
+    expect(gates[0].pos[1]).toBe(260);
+    expect(gates[1].pos[1]).toBe(500);
+    expect(gates[0].dir).toEqual([0, 0, -1]);
+    // El aro (radio ~28) nunca queda por debajo del terreno
+    for (const map of ['japon', 'nyc', 'tormenta', 'canon']) {
+      for (const seed of [1, 77, 12345, 555, 9001]) {
+        const gs = liftGates(buildCourse(map, 9, seed), (x, z) => 880 + Math.sin(x * 0.01) * 60);
+        for (const g of gs) expect(g.pos[1]).toBeGreaterThanOrEqual(880 + Math.sin(g.pos[0] * 0.01) * 60 + 60 - 1e-6);
+      }
     }
   });
 

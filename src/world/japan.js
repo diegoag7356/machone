@@ -252,7 +252,7 @@ export function createJapan(q = {}) {
 
   state.update = (dt, time, camera, focus) => {
     sky.group.position.copy(camera.position);
-    ocean.update(time);
+    ocean.update(time, focus);
     clouds.update(time);
     clouds2.update(time);
     carrier.update(dt, time);

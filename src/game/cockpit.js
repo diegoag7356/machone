@@ -2,6 +2,7 @@
 // pantalla de radio/datos, indicadores con agujas reales, cristal con reflejos, espejos y
 // elementos animados (palancas, asiento, luces de aviso).
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { drawRadar, drawMap, drawGauges, drawRadio, panelTextures } from './cockpit-displays.js';
 import { drawCockpitHud, HUD_TEX_SIZE } from './cockpit-hud.js';
 
@@ -161,6 +162,7 @@ export function createCockpit() {
 
   // Luces de aviso en los extremos del panel (algunas vivas)
   const liveLights = {};
+  const lightMeshes = [];
   const warnDefs = [
     ['master', 0xff5a4a, -0.83, 0.2],
     ['ab', 0xffc247, -0.83, 0.15],
@@ -175,6 +177,7 @@ export function createCockpit() {
     l.position.set(x, y, 0.006);
     dash.add(l);
     liveLights[key] = mat;
+    lightMeshes.push(l);
   }
   for (let i = 0; i < 4; i++) {
     for (const sx of [-1, 1]) {
@@ -473,7 +476,7 @@ export function createCockpit() {
     liveLights.stall.opacity = h.stalled ? (blink ? 1 : 0.25) : 0.14;
     liveLights.gear.opacity = h.phase === 'launch' ? 1 : 0.14;
     // El proyector del HUD brilla más con postquemador
-    projGlass.material.opacity = h.ab ? 0.5 : 0.28;
+          projGlass.material.opacity = h.ab ? 0.5 : 0.28;
     fill.intensity = 0.62 + (h.hpFrac != null && h.hpFrac < 0.35 ? (blink ? 0.18 : 0) : 0);
     glowLight.intensity = 0.24 + (h.ab ? 0.12 : 0);
   }
@@ -501,6 +504,41 @@ export function createCockpit() {
     renderer.autoClear = prevAutoClear;
     renderer.toneMapping = prevTone;
     group.visible = prevCockpit;
+  }
+
+  // ---------- Fusión de piezas estáticas por material ----------
+  // La cabina tenía ~250 mallas sueltas (tornillos, botones, remaches...). Al unirlas por
+  // material en una sola geometría, la vista de cabina pasa de ~250 a ~20 draw calls
+  // sin cambiar ni un pixel del resultado.
+  group.updateMatrixWorld(true);
+  const dyn = new Set([hudGlass, projGlass, dome, radio, gauges]);
+  throttle.traverse((o) => dyn.add(o));
+  stick.traverse((o) => dyn.add(o));
+  for (const l of lightMeshes) dyn.add(l);
+  const buckets = new Map();
+  group.traverse((o) => {
+    if (!o.isMesh || dyn.has(o)) return;
+    const m = o.material;
+    if (!m || m.transparent || Array.isArray(m)) return;
+    if (!buckets.has(m)) buckets.set(m, []);
+    buckets.get(m).push(o);
+  });
+  for (const [mat, list] of buckets) {
+    if (list.length < 2) continue;
+    const geos = [];
+    for (const o of list) {
+      const g = o.geometry.clone();
+      g.applyMatrix4(o.matrixWorld);
+      geos.push(g);
+    }
+    const merged = mergeGeometries(geos, false);
+    for (const g of geos) g.dispose();
+    if (!merged) continue;
+    for (const o of list) {
+      o.parent.remove(o);
+      o.geometry.dispose();
+    }
+    group.add(new THREE.Mesh(merged, mat));
   }
 
   return {

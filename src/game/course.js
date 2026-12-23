@@ -80,6 +80,15 @@ export function buildCourse(mapKey, count = 8, seed = 1) {
   return gates;
 }
 
+/** Sube las puertas lo necesario para que el aro no quede enterrado (clearance = metros sobre el suelo). */
+export function liftGates(gates, groundY, clearance = 60) {
+  for (const g of gates) {
+    const minY = groundY(g.pos[0], g.pos[2]) + clearance;
+    if (g.pos[1] < minY) g.pos[1] = minY;
+  }
+  return gates;
+}
+
 /** Punto de salida en el aire justo antes de la primera puerta. */
 export function courseStart(gates) {
   const g = gates[0];

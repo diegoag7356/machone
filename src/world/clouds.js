@@ -106,6 +106,7 @@ export function createClouds({ count = 60, radius = 5000, minY = 900, maxY = 180
         attribute float iDrift, iPhase, iRot, iAlpha;
         varying vec2 vUv;
         varying float vAlpha;
+        varying float vNear;
         #include <fog_pars_vertex>
         void main() {
           vUv = uv;
@@ -120,6 +121,8 @@ export function createClouds({ count = 60, radius = 5000, minY = 900, maxY = 180
           float c = cos(ang), s = sin(ang);
           vec2 p = vec2(position.x * iSize.x, position.y * iSize.y);
           mvPosition.xy += vec2(p.x * c - p.y * s, p.x * s + p.y * c);
+          // al atravesar una nube, los puffs muy cercanos se desvanecen: paso suave, sin pared blanca
+          vNear = smoothstep(10.0, 110.0, -mvPosition.z);
           gl_Position = projectionMatrix * mvPosition;
           #include <fog_vertex>
         }
@@ -130,12 +133,13 @@ export function createClouds({ count = 60, radius = 5000, minY = 900, maxY = 180
         uniform float uOpacity;
         varying vec2 vUv;
         varying float vAlpha;
+        varying float vNear;
         #include <fog_pars_fragment>
         void main() {
           vec4 t = texture2D(map, vUv);
           // desvanece los bordes del quad: nunca se ve el rectángulo de la nube
           float edge = smoothstep(0.0, 0.16, vUv.x) * (1.0 - smoothstep(0.84, 1.0, vUv.x)) * smoothstep(0.0, 0.18, vUv.y) * (1.0 - smoothstep(0.82, 1.0, vUv.y));
-          float a = t.a * uOpacity * vAlpha * edge;
+          float a = t.a * uOpacity * vAlpha * edge * vNear;
           if (a < 0.01) discard;
           // sombra suave hacia la base de la nube para dar volumen
           float shade = 0.82 + 0.22 * smoothstep(0.15, 0.9, vUv.y);

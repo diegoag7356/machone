@@ -15,6 +15,9 @@ export function createOcean({ size = 24000, seg = 96, y = 0, deep = 0x16406a, sh
       uWave: { value: wave },
       uFogColor: { value: new THREE.Color(sky) },
       uFogDensity: { value: 0.00006 },
+      // estela bajo el avión cuando vuela bajo sobre el agua
+      uWake: { value: new THREE.Vector3(0, 9999, 0) },
+      uWakeK: { value: 0 },
     },
     vertexShader: /* glsl */ `
       uniform float uTime, uWave;
@@ -37,8 +40,8 @@ export function createOcean({ size = 24000, seg = 96, y = 0, deep = 0x16406a, sh
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform vec3 uDeep, uShallow, uSky, uSun, uSunDir, uFogColor;
-      uniform float uTime, uFogDensity, uWave;
+      uniform vec3 uDeep, uShallow, uSky, uSun, uSunDir, uFogColor, uWake;
+      uniform float uTime, uFogDensity, uWave, uWakeK;
       varying vec3 vWorld;
       varying float vH;
       float swell(vec2 p, float t) {
@@ -95,7 +98,25 @@ export function createOcean({ size = 24000, seg = 96, y = 0, deep = 0x16406a, sh
         float sw = swell(vWorld.xz, uTime) + (r1 - 0.5) * 0.9 + (r2 - 0.5) * 0.55;
         float crest = smoothstep(1.02, 1.5, sw);
         float foam = crest * crest * 0.085 * (1.0 - smoothstep(120.0, 700.0, dist));
-        col = mix(col, vec3(0.9, 0.95, 1.0), foam);
+
+        // estela del avión al volar bajo: revuelo circular que crece detrás y espuma en los bordes
+        if (uWakeK > 0.001) {
+          vec2 dw = vWorld.xz - uWake.xz;
+          float r = length(dw);
+          float k = uWakeK * exp(-r / 85.0);
+          float ang = atan(dw.y, dw.x);
+          float swirl = 0.5 + 0.5 * sin(r * 0.42 - uTime * 6.5 + ang * 3.0);
+          float rim = smoothstep(0.0, 16.0, r) * (0.55 + 0.45 * swirl);
+          col += vec3(0.05, 0.07, 0.08) * k * (0.4 + swirl * 0.6);
+          // frente de ola circular que se abre bajo el avión
+          float bow = exp(-pow((r - 88.0) / 22.0, 2.0)) * uWakeK * (0.55 + 0.45 * swirl);
+          float wakeFoam = (k * rim * rim * 1.3 + bow * 0.7) * (0.65 + 0.35 * (r1 - 0.5) * 2.0);
+          col = mix(col, vec3(0.92, 0.96, 1.0), clamp(foam + wakeFoam, 0.0, 0.85));
+          // el agua alrededor se pone picada
+          n = normalize(n + vec3(dw.x, 0.0, dw.y) / max(r, 8.0) * 0.45 * k * swirl);
+        } else {
+          col = mix(col, vec3(0.9, 0.95, 1.0), foam);
+        }
 
         // bruma hacia el horizonte
         float fogF = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
@@ -113,8 +134,15 @@ export function createOcean({ size = 24000, seg = 96, y = 0, deep = 0x16406a, sh
   mesh.renderOrder = -1;
   return {
     mesh,
-    update(time) {
+    update(time, focus) {
       mat.uniforms.uTime.value = time;
+      if (focus) {
+        const h = focus.y - y;
+        // solo hay estela si el avión está bajo y por encima del agua
+        const k = h > 0 ? 1 - Math.min(1, Math.max(0, (h - 22) / 150)) : 0;
+        mat.uniforms.uWake.value.set(focus.x, y, focus.z);
+        mat.uniforms.uWakeK.value = k * k;
+      }
     },
     setFog(color, density) {
       mat.uniforms.uFogColor.value.set(color);
