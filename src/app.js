@@ -4,7 +4,7 @@ import { Session } from './game/session.js';
 import { Showcase } from './game/showcase.js';
 import { Input } from './core/input.js';
 import { GameAudio } from './audio/audio.js';
-import { getWorld, qualityParams, WORLD_META } from './world/index.js';
+import { getWorld, qualityParams, WORLD_META, preloadWorlds, getHarpiaBytes } from './world/index.js';
 import { AIRCRAFT, getAircraft, nextAircraftId } from './game/aircraft.js';
 import { CAMPAIGN, missionConfig, quickConfig, raceConfig, TRACKS, QUICK_MAPS, SKILLS, TYPE_LABEL } from './game/missions.js';
 import { getSettings, setSettings, completeMission, saveRecord, isUnlocked } from './core/storage.js';
@@ -130,6 +130,17 @@ function ensureShowcase(mapKey, planeId) {
   if (!app.showcase) app.showcase = new Showcase(app.renderer);
   const key = WORLD_META[mapKey] ? mapKey : 'japon';
   app.showcase.show(key, planeId, qualityParams(activeTier()));
+}
+
+/** Espera al heightmap de Harpia si el mapa elegido lo necesita (el loader es async). */
+function needsHarpia(mapKey) {
+  return mapKey === 'harpia';
+}
+async function readyWorld(mapKey) {
+  if (needsHarpia(mapKey)) {
+    try { await preloadWorlds(); } catch { /* sin heightmap: terreno plano */ }
+  try { app.harpiaBytes = getHarpiaBytes(); } catch { /* sin heightmap */ }
+  }
 }
 
 function stopShowcase() {
@@ -305,10 +316,10 @@ function renderOptions() {
 
 // ---------- Online: pantalla previa ----------
 function duelMaps() {
-  return ['japon', 'nyc', 'nyc-noche', 'tormenta'];
+  return ['japon', 'nyc', 'nyc-noche', 'tormenta', 'harpia'];
 }
 function raceMaps() {
-  return ['japon', 'nyc', 'nyc-noche', 'canon'];
+  return ['japon', 'nyc', 'nyc-noche', 'canon', 'harpia'];
 }
 
 function renderOnlineHome() {
@@ -707,7 +718,7 @@ function setFade(on) {
 function startGame(config, meta) {
   if (app._starting) return;
   app._starting = true;
-  setFade(true).then(() => {
+  Promise.resolve(readyWorld(config.mapKey)).then(() => setFade(true)).then(() => {
     try {
       buildGame(config, meta);
       try {
@@ -1287,6 +1298,7 @@ export async function init() {
   $('load-tip').textContent = 'Preparando la cubierta del portaviones…';
   setLoading(42, 'Preparando la cubierta del portaviones…');
   await nextFrame();
+  try { await preloadWorlds(); } catch { /* sin heightmap: terreno plano */ }
   // Escena de fondo del menú
   try {
     ensureShowcase('japon', getSettings().plane);
