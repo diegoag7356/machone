@@ -67,6 +67,18 @@ export function createOcean({ size = 24000, seg = 96, y = 0, deep = 0x16406a, sh
       float swell(vec2 p, float t) {
         return sin(p.x * 0.011 + t * 1.0) * 0.62 + sin(p.y * 0.014 - t * 0.85) * 0.5 + sin((p.x + p.y) * 0.027 + t * 1.6) * 0.26 + sin((p.x - p.y * 0.6) * 0.06 - t * 2.2) * 0.1;
       }
+      // ruido de valor para las cáusticas (mismo que usa el vértice)
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);
+      }
 
       // Normal de detalle con varias escalas de olas (analíticas, baratas)
       vec3 waveNormal(vec2 p, float t) {
