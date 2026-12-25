@@ -180,11 +180,25 @@ export function createHarpia(q, bytes) {
 
   return {
     key: 'harpia',
+    baseKey: 'harpia',
     name: 'Harpia',
+    subtitle: 'Isla 257×257',
     scene,
+    night: false,
+    waterY: -2,
     groundY,
-    carrier: null,
     getHeight: (x, z) => groundY(x, z),
+    // Punto de salida en el aire sobre la isla (yaw 0 = hacia -Z).
+    spawn: { x: 0, y: 620, z: 380, yaw: 0 },
+    carrier: null,
+    carrierObj: null,
+    sun,
+    sky,
+    exposure: 1.0,
+    bloom: { strength: 0.22, radius: 0.48, threshold: 0.9 },
+    // El terreno no proyecta sombra (malla grande y sombra direccional sin configurar).
+    shadows: false,
+    bounds: { x: 3200, zMin: -3200, zMax: 3200 },
     update(dt, t, camera) {
       sky.group.position.copy(camera.position);
       ocean.update(t, null);
