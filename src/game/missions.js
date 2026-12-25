@@ -68,7 +68,7 @@ export const CAMPAIGN = [
     brief: 'Cuatro piezas de artillería están escondidas en Brooklyn. Revienta las cuatro y ocúpate de la escolta aérea.',
   },
   {
-    id: 'm9', name: 'Luces de Manhattan', map: 'nyc-noche', type: 'intercept', enemies: 4, enemyJet: 'espectro', skill: 0.6, timeLimit: 280,
+    id: 'm9', name: 'Luces de Manhattan', map: 'nyc-noche', type: 'intercept', enemies: 4, enemyJet: 'espectro', skill: 0.6, timeLimit: 300,
     place: 'Manhattan · 22:45',
     brief: 'La ciudad está preciosa de noche… y llena de cazas enemigos. Intercepta a los cuatro antes de que lleguen al centro.',
   },
