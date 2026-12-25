@@ -1,5 +1,11 @@
 // Circuitos deterministas de puertas aéreas. La misma semilla da el mismo circuito.
 import { mulberry32, clamp } from '../core/rng.js';
+import { gatesFromVisorExport } from './visor-format.js';
+
+/** Puertas de circuito creadas desde el JSON exportado por el visor (/visor). */
+export function gatesFromVisor(data) {
+  return gatesFromVisorExport(data);
+}
 
 function norm(v) {
   const l = Math.hypot(v[0], v[1], v[2]) || 1;
