@@ -1,5 +1,5 @@
 // Genera public/worlds/harpia-terrain-voronoi-257.bin a partir del terreno
-// comprimido que vive en data/ (dos partes .p1/.p2, brotli de un delta por filas).
+// comprimido que vive en data/ (trozos .part1..N, brotli de un delta por filas).
 // El .bin son 257*257 bytes: una altura 0..255 por celda, fila a fila.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,10 +12,13 @@ const OUT = path.join(OUT_DIR, 'harpia-terrain-voronoi-257.bin');
 
 function readPacked() {
   if (fs.existsSync(BASE)) return fs.readFileSync(BASE);
-  const p1 = BASE + '.p1';
-  const p2 = BASE + '.p2';
-  if (!fs.existsSync(p1) || !fs.existsSync(p2)) return null;
-  return Buffer.concat([fs.readFileSync(p1), fs.readFileSync(p2)]);
+  const dir = path.dirname(BASE);
+  const name = path.basename(BASE);
+  const parts = fs.readdirSync(dir)
+    .filter((f) => f.startsWith(name + '.part'))
+    .sort((a, b) => Number(a.split('.part').pop()) - Number(b.split('.part').pop()));
+  if (!parts.length) return null;
+  return Buffer.concat(parts.map((f) => fs.readFileSync(path.join(dir, f))));
 }
 
 const packed = readPacked();
