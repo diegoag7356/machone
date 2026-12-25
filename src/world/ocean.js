@@ -18,18 +18,38 @@ export function createOcean({ size = 24000, seg = 96, y = 0, deep = 0x16406a, sh
       // estela bajo el avión cuando vuela bajo sobre el agua
       uWake: { value: new THREE.Vector3(0, 9999, 0) },
       uWakeK: { value: 0 },
+      // pulso de "hydrate" (F/retorno a puerto): la superficie se aquieta y aclara
+      uHydrate: { value: 0 },
     },
     vertexShader: /* glsl */ `
       uniform float uTime, uWave;
       varying vec3 vWorld;
       varying float vH;
+      // ruido de valor barato para desplazar olas con turbulencia
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);
+      }
       float swell(vec2 p, float t) {
         return sin(p.x * 0.011 + t * 1.0) * 0.62 + sin(p.y * 0.014 - t * 0.85) * 0.5 + sin((p.x + p.y) * 0.027 + t * 1.6) * 0.26 + sin((p.x - p.y * 0.6) * 0.06 - t * 2.2) * 0.1;
+      }
+      float displacedSwell(vec2 p, float t) {
+        // domain warp: el ruido desvía la dirección del oleaje antes de sumar los trenes
+        vec2 warp = vec2(vnoise(p * 0.004 + t * 0.05), vnoise(p * 0.004 - t * 0.04 + 7.3)) - 0.5;
+        vec2 q = p + warp * 190.0;
+        return swell(q, t) + (vnoise(q * 0.02 + t * 0.35) - 0.5) * 0.35;
       }
       void main() {
         vec3 p = position;
         vec4 wp0 = modelMatrix * vec4(p, 1.0);
-        float w = swell(wp0.xz, uTime);
+        float w = displacedSwell(wp0.xz, uTime);
         // cerca de la cámara las olas tienen algo de volumen; lejos, el plano queda casi liso
         float closeK = 1.0 - smoothstep(900.0, 5200.0, length(cameraPosition - wp0.xyz));
         p.y += w * uWave * mix(0.35, 1.0, closeK);
@@ -41,7 +61,7 @@ export function createOcean({ size = 24000, seg = 96, y = 0, deep = 0x16406a, sh
     `,
     fragmentShader: /* glsl */ `
       uniform vec3 uDeep, uShallow, uSky, uSun, uSunDir, uFogColor, uWake;
-      uniform float uTime, uFogDensity, uWave, uWakeK;
+      uniform float uTime, uFogDensity, uWave, uWakeK, uHydrate;
       varying vec3 vWorld;
       varying float vH;
       float swell(vec2 p, float t) {
@@ -127,6 +147,24 @@ export function createOcean({ size = 24000, seg = 96, y = 0, deep = 0x16406a, sh
           col = mix(col, vec3(0.9, 0.95, 1.0), foam);
         }
 
+        // cáusticas: red pentagonal animada en las aulas poco profundas (cerca de la costa y de día)
+        float cI = vnoise(vWorld.xz * 0.09 + uTime * 0.35);
+        float cA = vnoise(vWorld.xz * 0.11 - uTime * 0.3 + cI * 1.6);
+        float cB = vnoise(vWorld.xz * 0.13 + uTime * 0.22 + cA * 1.6);
+        float caustic = pow(1.0 - abs(cA - cB) * 2.0, 6.0);
+        caustic *= closeNear * (1.0 - smoothstep(260.0, 900.0, dist)) * 0.55;
+        col += uSun * vec3(0.55, 0.78, 0.7) * caustic;
+
+        // refracción: desplaza muestras de color por la normal del agua (tinte y distorsión sutiles)
+        vec3 refractCol = mix(uShallow, vec3(0.55, 0.82, 0.78), 0.35);
+        float rimRefr = (1.0 - ndv) * 0.35;
+        col = mix(col, refractCol * (0.55 + 0.45 * lam), rimRefr * 0.35 + (1.0 - ndv) * 0.18);
+
+        // hidratación (F de "hydrate"): el mar se calma y aclara
+        float hyd = clamp(uHydrate, 0.0, 1.0);
+        col = mix(col, col * vec3(0.8, 1.0, 1.08) + vec3(0.06, 0.1, 0.12), hyd * 0.35);
+        foam *= 1.0 - hyd * 0.8;
+
         // bruma hacia el horizonte
         float fogF = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
         col = mix(col, uFogColor, clamp(fogF, 0.0, 1.0));
@@ -152,6 +190,10 @@ export function createOcean({ size = 24000, seg = 96, y = 0, deep = 0x16406a, sh
         mat.uniforms.uWake.value.set(focus.x, y, focus.z);
         mat.uniforms.uWakeK.value = k * k;
       }
+    },
+    /** Corriente "hydrate": 0 agua normal, 1 mar calmado y claro. */
+    setHydrate(k) {
+      mat.uniforms.uHydrate.value = Math.max(0, Math.min(1, k || 0));
     },
     setFog(color, density) {
       mat.uniforms.uFogColor.value.set(color);

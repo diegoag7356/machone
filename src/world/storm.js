@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mulberry32 } from '../core/rng.js';
 import { createSky } from './sky.js';
 import { createOcean } from './ocean.js';
+import { fractalTree } from './fractal.js';
 import { createClouds } from './clouds.js';
 import { buildCarrier } from './carrier.js';
 import { cloudTexture } from './textures.js';
@@ -61,19 +62,24 @@ export function createStorm(q = {}) {
   }
   scene.add(tower);
 
-  // Rayos
-  const boltMat = new THREE.LineBasicMaterial({ color: 0xe6f0ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  // Rayos fractales: cada descarga principal crece como árbol binario (tronco + ramas hijas)
+  const boltGroup = new THREE.Group();
+  boltGroup.frustumCulled = false;
+  scene.add(boltGroup);
+  const boltMat = new THREE.LineBasicMaterial({ color: 0xf2f7ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const bolts = [];
-  for (let b = 0; b < 3; b++) {
-    const pts = [];
-    for (let i = 0; i <= 14; i++) pts.push(new THREE.Vector3(0, 0, 0));
-    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const BOLT_BRANCHES = 34;
+  for (let b = 0; b < BOLT_BRANCHES; b++) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
     const line = new THREE.Line(geo, boltMat.clone());
     line.frustumCulled = false;
     line.visible = false;
-    scene.add(line);
+    boltGroup.add(line);
     bolts.push(line);
   }
+  // segmentos del último rayo que sigue en pantalla (para atenuar)
+  let activeBolts = [];
   const flash = new THREE.PointLight(0xcfe0ff, 0, 4200, 1.1);
   flash.position.set(TOWER.x, 2200, TOWER.z);
   scene.add(flash);
@@ -133,25 +139,34 @@ export function createStorm(q = {}) {
     for (const t of towerSprites) {
       t.s.position.y = t.y0 + Math.sin(time * 0.25 + t.ph) * 14;
     }
-    // Rayos
+    // Rayos fractales
     if (time > nextStrike) {
       strikeAt = time;
-      strikeDur = 0.22 + rnd() * 0.3;
+      strikeDur = 0.26 + rnd() * 0.32;
       nextStrike = time + 2.2 + rnd() * 4.2;
-      const b = bolts[Math.floor(rnd() * bolts.length)];
-      const pos = b.geometry.attributes.position;
       const bx = TOWER.x + (rnd() - 0.5) * 520;
       const bz = TOWER.z + (rnd() - 0.5) * 400;
-      let x = bx;
-      let z = bz;
       const top = 1500 + rnd() * 900;
-      for (let i = 0; i <= 14; i++) {
-        const t = i / 14;
-        pos.setXYZ(i, x + (rnd() - 0.5) * 130, top * (1 - t) + 180 * t, z + (rnd() - 0.5) * 130);
+      // árbol fractal: tronco hacia abajo y ramas laterales
+      const tree = fractalTree({ x0: bx, y0: 0, angle: Math.PI / 2, length: top * 0.34, profundidad: 4, abrir: 0.5, probRama: 0.8, seed: Math.floor(rnd() * 1e6) + 7, jitter: 0.35, caida: 0.82 });
+      // el árbol crece en el plano (x, y) y se inclina un poco en z para dar volumen
+      let k = 0;
+      activeBolts = [];
+      for (const seg of tree) {
+        if (k >= bolts.length) break;
+        const line = bolts[k++];
+        const pos = line.geometry.attributes.position;
+        const z0 = bz + (seg.y0 - top * 0.5) * 0.12 + (rnd() - 0.5) * 40;
+        const z1 = bz + (seg.y1 - top * 0.5) * 0.12 + (rnd() - 0.5) * 40;
+        // el árbol crece hacia abajo desde la nube: y0=0 arriba, se resta la altura recorrida
+        pos.setXYZ(0, seg.x0, top - seg.y0, z0);
+        pos.setXYZ(1, seg.x1, top - seg.y1, z1);
+        pos.needsUpdate = true;
+        line.visible = true;
+        line.material.opacity = 1;
+        activeBolts.push(line);
       }
-      pos.needsUpdate = true;
-      b.visible = true;
-      b.material.opacity = 1;
+      for (; k < bolts.length; k++) bolts[k].visible = false;
       flash.position.set(bx, 1500, bz);
     }
     const since = time - strikeAt;
@@ -160,15 +175,18 @@ export function createStorm(q = {}) {
       const flick = 0.55 + 0.45 * Math.sin(since * 90) ** 2;
       flash.intensity = 14 * f * flick;
       strikeLight = f * flick;
-      for (const b of bolts) {
-        if (!b.visible) continue;
-        b.material.opacity = f * flick;
-        if (since > 0.12) b.visible = false;
+      // emisivo: el núcleo se pasa de blanco (>1 en HDR) para que el bloom lo haga brillar
+      const pulse = 0.35 + 0.65 * Math.abs(Math.sin(since * 55.0));
+      for (const b of activeBolts) {
+        b.material.opacity = Math.min(1, f * flick * 1.1);
+        b.material.color.setRGB(0.85 + pulse * 0.5, 0.92 + pulse * 0.45, 1.0 + pulse * 0.6);
+        if (since > 0.12 + 0.1 * activeBolts.length * 0.02) b.visible = false;
       }
     } else {
       flash.intensity = 0;
       strikeLight = 0;
       for (const b of bolts) b.visible = false;
+      activeBolts = [];
     }
     state.lightning = strikeLight;
     hemi.intensity = 0.85 + strikeLight * 1.3;

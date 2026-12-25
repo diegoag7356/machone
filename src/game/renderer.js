@@ -5,6 +5,48 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { getSkyEnv } from '../world/env.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
+
+/** Graduación de color: contraste suave en S, saturación, luces cálidas / sombras frías y viñeta. */
+const GradeShader = {
+  name: 'GradeShader',
+  uniforms: {
+    tDiffuse: { value: null },
+    uLift: { value: new THREE.Vector3(0.004, 0.006, 0.016) },
+    uGain: { value: new THREE.Vector3(1.035, 1.0, 0.965) },
+    uContrast: { value: 1.07 },
+    uSat: { value: 1.08 },
+    uVignette: { value: 0.2 },
+  },
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse;
+    uniform vec3 uLift, uGain;
+    uniform float uContrast, uSat, uVignette;
+    varying vec2 vUv;
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      vec3 col = c.rgb;
+      // contraste S alrededor del gris medio
+      vec3 g = col - 0.5;
+      col = col + g * (uContrast - 1.0) * (1.0 - abs(g) * 1.3);
+      // saturación
+      float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(vec3(l), col, uSat);
+      // lift / gain: sombras frías, luces cálidas
+      col = col * uGain + uLift * (1.0 - col);
+      // viñeta
+      float d = distance(vUv, vec2(0.5));
+      col *= 1.0 - smoothstep(0.36, 0.86, d) * uVignette;
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), c.a);
+    }`,
+};
 
 export class ViewRenderer {
   constructor(canvas) {
@@ -19,7 +61,9 @@ export class ViewRenderer {
     this.composer = null;
     this.bloomPass = null;
     this.world = null;
-    this.quality = { tier: 'media', shadows: true, bloom: true, pixelRatio: 1.4 };
+    this.quality = { tier: 'media', shadows: true, bloom: true, pixelRatio: 1.4, quality: 1 };
+    this.gradePass = null;
+    this.fxaaPass = null;
     this.runtimeScale = 1;
     // Detecta renderizado por software (SwiftShader, llvmpipe) para bajar la calidad automáticamente.
     let rendererName = '';
@@ -41,8 +85,9 @@ export class ViewRenderer {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixelRatio));
     this.renderer.toneMappingExposure = world.exposure || 1;
     // Tras una degradada automática hay que volver a activar sombras y bloom al empezar partida.
-    this.renderer.shadowMap.enabled = !!q.shadows;
-    if (world.sun) world.sun.castShadow = q.shadows;
+    this.renderer.shadowMap.enabled = !!q.shadows && world.shadows !== false;
+    if (world.sun) world.sun.castShadow = !!(q.shadows && world.shadows !== false);
+    this._tuneShadow();
     // Reflejos del cielo y del sol en el cristal y en el metal (entorno generado del cielo).
     try {
       const env = getSkyEnv(world.sky);
@@ -56,6 +101,23 @@ export class ViewRenderer {
     this._setupComposer();
   }
 
+  /** Resolución y sesgo de la sombra según calidad; afina el ruido de sombra al tamaño del mapa. */
+  _tuneShadow() {
+    const sun = this.world && this.world.sun;
+    if (!sun || !sun.shadow) return;
+    const tier = this.quality.tier;
+    const size = tier === 'alta' ? 2048 : tier === 'media' ? 1024 : 512;
+    if (sun.shadow.mapSize.x !== size) {
+      sun.shadow.mapSize.set(size, size);
+      if (sun.shadow.map) {
+        sun.shadow.map.dispose();
+        sun.shadow.map = null;
+      }
+    }
+    sun.shadow.normalBias = tier === 'alta' ? 1.6 : 2.2;
+    sun.shadow.bias = -0.0006;
+  }
+
   _setupComposer() {
     if (this.composer) {
       try {
@@ -65,6 +127,8 @@ export class ViewRenderer {
       }
       this.composer = null;
       this.bloomPass = null;
+      this.gradePass = null;
+      this.fxaaPass = null;
     }
     if (!this.quality.bloom || !this.world) return;
     const w = window.innerWidth;
@@ -77,10 +141,24 @@ export class ViewRenderer {
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(Math.round(w / 2), Math.round(h / 2)), b.strength, b.radius, b.threshold);
     composer.addPass(this.bloomPass);
     composer.addPass(new OutputPass());
+    // Después de OutputPass (ya en sRGB): graduación de color + antialiasing FXAA barato
+    try {
+      const grade = new ShaderPass(GradeShader);
+      grade.uniforms.uVignette.value = this.world.night ? 0.26 : this.quality.tier === 'alta' ? 0.2 : 0.14;
+      grade.uniforms.uSat.value = this.world.night ? 1.02 : 1.08;
+      grade.uniforms.uContrast.value = this.world.night ? 1.1 : 1.07;
+      composer.addPass(grade);
+      this.gradePass = grade;
+      const fxaa = new FXAAPass();
+      composer.addPass(fxaa);
+      this.fxaaPass = fxaa;
+    } catch {
+      /* si falla la graduación, seguimos con bloom + salida */
+    }
     this.composer = composer;
   }
 
-  /** Reduce carga en caliente (calidad automática): baja resolución y luego bloom/sombras. */
+  /** Reduce carga en cliente (calidad automática): baja resolución y luego bloom/sombras. */
   degrade(step) {
     if (step === 1) {
       this.runtimeScale = 0.8;

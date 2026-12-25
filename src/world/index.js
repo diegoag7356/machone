@@ -16,9 +16,9 @@ const cache = new Map();
 
 /** Calidad visual según el nivel (alta | media | baja). */
 export function qualityParams(tier) {
-  if (tier === 'alta') return { tier, terrainSeg: 140, cityScale: 1, cloudCount: 48, oceanSeg: 72, shadows: true, bloom: true, pixelRatio: 1.5 };
-  if (tier === 'media') return { tier, terrainSeg: 104, cityScale: 0.7, cloudCount: 34, oceanSeg: 56, shadows: true, bloom: true, pixelRatio: 1.25 };
-  return { tier, terrainSeg: 64, cityScale: 0.34, cloudCount: 12, oceanSeg: 24, shadows: false, bloom: false, pixelRatio: 0.85 };
+  if (tier === 'alta') return { tier, terrainSeg: 140, cityScale: 1, cloudCount: 48, oceanSeg: 72, shadows: true, bloom: true, pixelRatio: 1.5, foliage: 1, quality: 2 };
+  if (tier === 'media') return { tier, terrainSeg: 104, cityScale: 0.7, cloudCount: 34, oceanSeg: 56, shadows: true, bloom: true, pixelRatio: 1.25, foliage: 0.6, quality: 1 };
+  return { tier, terrainSeg: 64, cityScale: 0.34, cloudCount: 12, oceanSeg: 24, shadows: false, bloom: false, pixelRatio: 0.85, foliage: 0.3, quality: 0 };
 }
 
 export function getWorld(key, q) {

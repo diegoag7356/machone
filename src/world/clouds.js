@@ -48,6 +48,7 @@ export function createClouds({ count = 60, radius = 5000, minY = 900, maxY = 180
   const uColor = { value: new THREE.Color(color) };
   const uOpacity = { value: opacity };
   const uTime = { value: 0 };
+  const uGust = { value: 1 };
   const mats = [];
   const meshes = [];
   for (let vIdx = 0; vIdx < 3; vIdx++) {
@@ -96,10 +97,11 @@ export function createClouds({ count = 60, radius = 5000, minY = 900, maxY = 180
           uTime: uTime,
           uCenter: uCenter,
           uRadius: uRadius,
+          uGust: uGust,
         },
       ]),
       vertexShader: /* glsl */ `
-        uniform float uTime, uRadius;
+        uniform float uTime, uRadius, uGust;
         uniform vec3 uCenter;
         attribute vec3 iPos;
         attribute vec2 iSize;
@@ -112,10 +114,10 @@ export function createClouds({ count = 60, radius = 5000, minY = 900, maxY = 180
           vUv = uv;
           vAlpha = iAlpha;
           float span = uRadius * 2.0;
-          float x = iPos.x + uTime * iDrift;
+          float x = iPos.x + uTime * iDrift * uGust;
           x = uCenter.x + mod(x - uCenter.x + uRadius, span) - uRadius;
           float y = iPos.y + sin(uTime * 0.12 + iPhase) * 14.0;
-          vec3 wp = vec3(x, y, iPos.z);
+          vec3 wp = vec3(x, y + (uGust - 1.0) * 18.0 * sin(iPhase + uTime * 0.3), iPos.z);
           vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
           float ang = iRot + uTime * 0.012 + iPhase * 0.02;
           float c = cos(ang), s = sin(ang);
@@ -157,6 +159,7 @@ export function createClouds({ count = 60, radius = 5000, minY = 900, maxY = 180
     mat.uniforms.uTime = uTime;
     mat.uniforms.uCenter = uCenter;
     mat.uniforms.uRadius = uRadius;
+    mat.uniforms.uGust = uGust;
     mats.push(mat);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false;
@@ -173,6 +176,8 @@ export function createClouds({ count = 60, radius = 5000, minY = 900, maxY = 180
     meshes,
     update(time) {
       uTime.value = time;
+      // ráfagas: la velocidad del viento oscila con el tiempo (simulación de ráfagas)
+      uGust.value = 1 + 0.32 * Math.sin(time * 0.31) + 0.16 * Math.sin(time * 0.11 + 1.7);
     },
     dispose() {
       for (const m of meshes) {

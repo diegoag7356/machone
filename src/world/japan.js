@@ -7,6 +7,8 @@ import { createClouds } from './clouds.js';
 import { buildTerrain } from './terrain.js';
 import { createBuildingField } from './buildings.js';
 import { buildCarrier } from './carrier.js';
+import { createForest } from './foliage.js';
+import { fractalTree, fractalPaths } from './fractal.js';
 
 const SUNSET = {
   top: 0x2b62ba,
@@ -109,6 +111,40 @@ export function createJapan(q = {}) {
   scene.add(terrain);
 
   const worldHeight = (x, z) => heightAt(x - 300, z + 700);
+
+  // Bosque instanciado alrededor de Tokio y las faldas del Fuji (evita ciudad, mar y cima nevada)
+  const forestCount = Math.round(170 * (q.foliage ?? 1) * (q.cityScale ?? 1) + 20);
+  const forest = createForest({
+    count: forestCount,
+    radius: 2600,
+    center: [200, -500],
+    heightAt: (x, z) => worldHeight(x, z),
+    avoid: (x, z) => {
+      const h = worldHeight(x, z);
+      if (h < 3 || h > 740) return true;
+      if (Math.hypot(x - TOKYO.x, z - TOKYO.z) < TOKYO.r + 40) return true;
+      if (Math.hypot(x - FUJI.x, z - FUJI.z) > 1150) return true;
+      return false;
+    },
+    height: 1.5,
+    seed: 41,
+    wind: 1.0,
+    shadows: !!q.shadows,
+    color: 0x4a8a46,
+    shrubColor: 0x5c9a4e,
+  });
+  scene.add(forest.group);
+
+  // Afluentes fractales: ríos finos que bajan hacia la bahía (una sola malla de cintas)
+  const riverPaths = [];
+  for (let k = 0; k < 5; k++) {
+    const startX = -1500 + k * 760 + (k % 2) * 120;
+    const startZ = -900 - (k % 3) * 260;
+    const tree = fractalTree({ x0: startX, y0: startZ, angle: Math.PI / 2, length: 140, profundidad: 6, abrir: 0.42, probRama: 0.55, seed: 900 + k * 17, jitter: 0.35, caida: 0.86 });
+    for (const path of fractalPaths(tree)) riverPaths.push(path);
+  }
+  const river = buildRivers(riverPaths, worldHeight);
+  if (river) scene.add(river);
 
   // Cielo
   const sunDir = SUNSET.sunDir.clone().normalize();
@@ -247,6 +283,7 @@ export function createJapan(q = {}) {
     fogDensity: SUNSET.fogDensity,
     exposure: SUNSET.exposure,
     bloom: { strength: 0.24, radius: 0.5, threshold: 0.9 },
+    hydrate: 0,
     bounds: { x: 3600, zMin: -4200, zMax: 2000 },
   };
 
@@ -255,6 +292,8 @@ export function createJapan(q = {}) {
     ocean.update(time, focus);
     clouds.update(time);
     clouds2.update(time);
+    forest.update(time);
+    if (ocean.setHydrate) ocean.setHydrate(state.hydrate || 0);
     carrier.update(dt, time);
     if (focus) {
       sun.target.position.copy(focus);
@@ -268,4 +307,47 @@ export function createJapan(q = {}) {
 function cloudScaleOf(q) {
   // cloudCount ya viene escalado por calidad; este factor queda en 1
   return 1;
+}
+
+/** Cintas de río a partir de las polilíneas fractales; se hunden en el terreno y se ocultan bajo el mar. */
+function buildRivers(paths, heightAt) {
+  const pos = [];
+  const idx = [];
+  let base = 0;
+  for (const path of paths) {
+    const pts = [];
+    for (const seg of path) { pts.push([seg.x0, seg.y0]); pts.push([seg.x1, seg.y1]); }
+    if (pts.length < 2) continue;
+    let ok = false;
+    for (let i = 0; i < pts.length; i++) {
+      const [x, z] = pts[i];
+      const prev = pts[Math.max(0, i - 1)];
+      const next = pts[Math.min(pts.length - 1, i + 1)];
+      const dx = next[0] - prev[0];
+      const dz = next[1] - prev[1];
+      const l = Math.hypot(dx, dz) || 1;
+      const nx = -dz / l;
+      const nz = dx / l;
+      const w = 7 * (1 - i / pts.length * 0.6) * (path[0] ? path[0].ancho : 1) + 3;
+      const h = heightAt(x, z);
+      if (h < 1.5) { ok = false; break; }
+      pos.push(x + nx * w, h + 0.8, z + nz * w, x - nx * w, h + 0.8, z - nz * w);
+      if (i > 0) {
+        const a = base + (i - 1) * 2;
+        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+      ok = true;
+    }
+    if (!ok) { pos.length = Math.min(pos.length, base * 3); }
+    base = pos.length / 3;
+  }
+  if (!idx.length) return null;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ color: 0x3f7fa6, roughness: 0.15, metalness: 0.4, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = false;
+  return mesh;
 }

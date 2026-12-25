@@ -67,6 +67,21 @@ export function createSky(opts) {
         col = mix(col, sunColor * (1.55 + 0.5 * smoothstep(0.9997, 0.99995, s)), disc * 0.92);
         // horizonte un poco más claro justo en la línea del sol
         col += sunColor * 0.1 * pow(sg, 3.0) * exp(-abs(h) * 14.0) * sunGlow;
+        // luz volumétrica: haces (god rays) que salen del sol y se abren hacia el horizonte.
+        // Barato: se calcula en el shader con ruido angular; sólo de día y con el sol bajo.
+        float az = atan(d.z, d.x);
+        float rays = 0.0;
+        if (sunGlow > 0.05 && h > -0.02) {
+          float nearSun = pow(max(s, 0.0), 2.2);
+          float r1 = sin(az * 17.0 + 1.3) * 0.5 + 0.5;
+          float r2 = sin(az * 41.0 - 0.7) * 0.5 + 0.5;
+          float r3 = sin(az * 7.0 + 2.4) * 0.5 + 0.5;
+          rays = (r1 * 0.55 + r2 * 0.3 + r3 * 0.15);
+          rays = pow(rays, 2.2) * nearSun * exp(-abs(h) * 3.2) * 0.5;
+        }
+        col += sunColor * rays * sunGlow;
+        // dispersión: cielo más pálido y cálido cerca del horizonte solar (subsurface del aire)
+        col += mix(horizonColor, sunColor, 0.5) * pow(max(s, 0.0), 1.5) * exp(-abs(h) * 9.0) * 0.12 * sunGlow;
         // dithering suave para evitar bandas de color en el degradado
         col += (hash(gl_FragCoord.xy) - 0.5) * 0.008;
         gl_FragColor = vec4(max(col, 0.0), 1.0);

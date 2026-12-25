@@ -6,6 +6,27 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roundelTexture } from '../world/textures.js';
 import { clamp } from '../core/rng.js';
 
+// Caja con chaflán: sustituye a las cajas duras (biseles redondeados de 1 segmento)
+function bevelBox(w, h, d, r = Math.max(0.012, Math.min(w, h, d) * 0.12)) {
+  // caja subdividida: mueve los vértices hacia dentro según la distancia al borde (chaflán suave)
+  const geo = new THREE.BoxGeometry(w, h, d, 2, 2, 2);
+  const pos = geo.attributes.position;
+  const hw = w / 2, hh = h / 2, hd = d / 2;
+  const rr = Math.min(r, hw * 0.9, hh * 0.9, hd * 0.9);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    // distancia normalizada al borde más cercano en cada eje
+    const ex = Math.max(0, 1 - (hw - Math.abs(x)) / rr);
+    const ey = Math.max(0, 1 - (hh - Math.abs(y)) / rr);
+    const ez = Math.max(0, 1 - (hd - Math.abs(z)) / rr);
+    const corner = ex * ey + ey * ez + ex * ez;
+    const k = 1 - Math.min(1, corner) * 0.16;
+    pos.setXYZ(i, x * k, y * k, z * k);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function wingGeometry({ chordRoot, sweep, halfSpan, tipChord, thickness = 0.16, mirror = false }) {
   const s = new THREE.Shape();
   const front = chordRoot * 0.52;
@@ -16,7 +37,7 @@ function wingGeometry({ chordRoot, sweep, halfSpan, tipChord, thickness = 0.16, 
   s.lineTo(sx * halfSpan, front - sweep - tipChord);
   s.lineTo(0, back);
   s.closePath();
-  const geo = new THREE.ExtrudeGeometry(s, { depth: thickness, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.07, bevelSegments: 1 });
+  const geo = new THREE.ExtrudeGeometry(s, { depth: thickness, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.07, bevelSegments: 2 });
   geo.translate(0, 0, -thickness / 2);
   geo.rotateX(-Math.PI / 2);
   return geo;
@@ -29,7 +50,7 @@ function finGeometry({ chord, height, sweep, tipChord, thickness = 0.14 }) {
   s.lineTo(-sweep - tipChord, height);
   s.lineTo(-chord, 0);
   s.closePath();
-  const geo = new THREE.ExtrudeGeometry(s, { depth: thickness, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.06, bevelSegments: 1 });
+  const geo = new THREE.ExtrudeGeometry(s, { depth: thickness, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.06, bevelSegments: 2 });
   geo.translate(0, 0, -thickness / 2);
   geo.rotateY(-Math.PI / 2);
   return geo;
@@ -93,12 +114,21 @@ function jetMaterials(v, enemy) {
   const accentColor = enemy ? 0xb8382e : v.accent;
   const wear = wearTexture();
   const mats = {
-    body: new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.6, roughness: 0.4, map: wear, envMapIntensity: 1.15 }),
+    // PBR: fuselaje metálico con pintura satinada, desgaste y barniz suave (clearcoat) que refleja el cielo
+    body: (() => {
+      const m = new THREE.MeshPhysicalMaterial({ color: bodyColor, metalness: 0.62, roughness: 0.37, map: wear, envMapIntensity: 1.2, clearcoat: 0.45, clearcoatRoughness: 0.32 });
+      return m;
+    })(),
     accent: new THREE.MeshStandardMaterial({ color: accentColor, metalness: 0.45, roughness: 0.45, envMapIntensity: 1.0 }),
     trim: new THREE.MeshStandardMaterial({ color: v.trim, metalness: 0.55, roughness: 0.48, envMapIntensity: 1.0 }),
-    glass: new THREE.MeshStandardMaterial({ color: 0x132132, metalness: 0.95, roughness: 0.06, emissive: 0x1d3247, emissiveIntensity: 0.35, envMapIntensity: 1.6 }),
+    // cristal de la cabina: transmisión física (se ve el interior a través) + brillo del cielo.
+    // Opaco en la lista de render (no 'transparent') porque la transmisión de three usa el pase opaco;
+    // la transparencia real viene de `transmission`.
+    glass: new THREE.MeshPhysicalMaterial({ color: 0xcfe8f2, metalness: 0.0, roughness: 0.03, transmission: 0.86, thickness: 0.35, ior: 1.45, emissive: 0x16283a, emissiveIntensity: 0.25, envMapIntensity: 1.9 }),
     nozzle: new THREE.MeshStandardMaterial({ color: 0x2b2f35, metalness: 0.92, roughness: 0.32, envMapIntensity: 1.3 }),
     tire: new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.9 }),
+    // hojas de desgaste / suciedad en los bordes (aletas, radomo y tobera)
+    weathered: new THREE.MeshStandardMaterial({ color: 0x3a3f45, roughness: 0.82, metalness: 0.3, map: wear, envMapIntensity: 0.9 }),
     steel: new THREE.MeshStandardMaterial({ color: 0xcfd6dd, metalness: 0.85, roughness: 0.28, envMapIntensity: 1.2 }),
     missile: new THREE.MeshStandardMaterial({ color: 0xe4e8ec, metalness: 0.4, roughness: 0.45 }),
     missileTip: new THREE.MeshStandardMaterial({ color: 0xc23a2e, metalness: 0.3, roughness: 0.5 }),
@@ -133,7 +163,7 @@ export function buildJet(jetDef, { enemy = false, roundel = null } = {}) {
   spine.scale.set(0.9, 0.55, 1);
   spine.position.set(0, 0.52, L * 0.14);
   group.add(spine);
-  const belly = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.22, L * 0.34), mats.trim);
+  const belly = new THREE.Mesh(bevelBox(0.9, 0.22, L * 0.34), mats.trim);
   belly.position.set(0, -0.56, L * 0.05);
   group.add(belly);
 
@@ -161,6 +191,19 @@ export function buildJet(jetDef, { enemy = false, roundel = null } = {}) {
   canopy.scale.set(0.55, 0.5, L * 0.185);
   canopy.position.set(0, 0.5, -L * 0.24);
   group.add(canopy);
+  // Interior de la cabina: asiento, piloto (casco) y panel, visibles a través del cristal transmisivo
+  const canopyInt = new THREE.Group();
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.16), mats.dark);
+  seat.position.set(0, 0.42, -L * 0.24 + 0.35);
+  canopyInt.add(seat);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), mats.weathered);
+  helmet.position.set(0, 0.55, -L * 0.24 + 0.12);
+  helmet.castShadow = false;
+  canopyInt.add(helmet);
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.05), mats.dark);
+  visor.position.set(0, 0.56, -L * 0.24 - 0.03);
+  canopyInt.add(visor);
+  group.add(canopyInt);
   const canopyFrame = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.06, 6, 12, Math.PI), mats.trim);
   canopyFrame.rotation.y = Math.PI / 2;
   canopyFrame.position.set(0, 0.46, -L * 0.24 + L * 0.05);
@@ -169,7 +212,7 @@ export function buildJet(jetDef, { enemy = false, roundel = null } = {}) {
   // Tomas de aire
   if (v.twinEngine) {
     for (const sx of [-1, 1]) {
-      const intake = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.52, L * 0.32), mats.trim);
+      const intake = new THREE.Mesh(bevelBox(0.52, 0.52, L * 0.32), mats.trim);
       intake.position.set(sx * 0.72, -0.22, -L * 0.03);
       group.add(intake);
       const lip = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 0.2), mats.body);
@@ -180,7 +223,7 @@ export function buildJet(jetDef, { enemy = false, roundel = null } = {}) {
       group.add(mouth);
     }
   } else {
-    const intake = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.5, L * 0.3), mats.trim);
+    const intake = new THREE.Mesh(bevelBox(0.66, 0.5, L * 0.3), mats.trim);
     intake.position.set(0, -0.52, -L * 0.06);
     group.add(intake);
     const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.34, 0.06), mats.dark);
@@ -217,7 +260,7 @@ export function buildJet(jetDef, { enemy = false, roundel = null } = {}) {
     pivot.rotation.y = sx * Math.atan2(sweep, halfSpan - 0.45) * 0.9;
     const chordA = Math.max(0.6, (tipChord + rootChord) * 0.16);
     const lenA = (halfSpan - 0.45) * 0.42;
-    const flap = new THREE.Mesh(new THREE.BoxGeometry(lenA, 0.075, chordA), mats.accent);
+    const flap = new THREE.Mesh(bevelBox(lenA, 0.075, chordA), mats.accent);
     flap.position.set(sx * lenA * 0.5, 0, chordA * 0.42);
     pivot.add(flap);
     group.add(pivot);
@@ -230,7 +273,7 @@ export function buildJet(jetDef, { enemy = false, roundel = null } = {}) {
     const ep = new THREE.Group();
     ep.position.set(sx * stabHalf * 0.58, 0.02, stabZ + (v.delta ? 2.3 : 2.5) * -0.48 + stabSweep * 0.28);
     ep.rotation.y = sx * Math.atan2(stabSweep, stabHalf) * 0.9;
-    const ef = new THREE.Mesh(new THREE.BoxGeometry(stabHalf * 0.78, 0.06, 0.55), mats.body);
+    const ef = new THREE.Mesh(bevelBox(stabHalf * 0.78, 0.06, 0.55), mats.body);
     ef.position.set(sx * stabHalf * 0.39, 0, 0.24);
     ep.add(ef);
     group.add(ep);
@@ -238,7 +281,7 @@ export function buildJet(jetDef, { enemy = false, roundel = null } = {}) {
 
     // Pilones con misiles bajo las alas
     const pyX = sx * halfSpan * 0.42;
-    const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.32, 1.7), mats.trim);
+    const pylon = new THREE.Mesh(bevelBox(0.16, 0.32, 1.7), mats.trim);
     pylon.position.set(pyX, v.wingY - 0.24, wingRootZ + 0.5 * 0.2);
     group.add(pylon);
     const ms = new THREE.CylinderGeometry(0.11, 0.11, 2.6, 6);
@@ -288,7 +331,7 @@ export function buildJet(jetDef, { enemy = false, roundel = null } = {}) {
     // timón: bisagra vertical en el borde de salida
     const rp = new THREE.Group();
     rp.position.set(tx, 0.34 + v.tailHeight * 0.32, L * 0.3 - v.tailChord + v.tailSweep * 0.3);
-    const rMesh = new THREE.Mesh(new THREE.BoxGeometry(0.1, v.tailHeight * 0.62, 0.62), mats.trim);
+    const rMesh = new THREE.Mesh(bevelBox(0.1, v.tailHeight * 0.62, 0.62), mats.trim);
     rMesh.position.set(0, v.tailHeight * 0.27, 0.3);
     rp.add(rMesh);
     group.add(rp);

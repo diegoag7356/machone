@@ -75,7 +75,16 @@ export function buildTerrain({ size, seg, heightAt, colorAt }) {
   grain.needsUpdate = true;
   const rep = Math.max(8, Math.round(seg / 1.5));
   grain.repeat.set(rep, rep);
+  // PBR + oclusión ambiental aproximada por vértice: valles y bases de ladera más oscuros, cumbres más claras
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: grain, bumpMap: grain, bumpScale: 0.6, roughness: 0.96, metalness: 0.0 });
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vAltura;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAltura = position.y;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vAltura;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n  // AO falso: oscurece la base (hondonadas) y aclara la cima\n  diffuseColor.rgb *= mix(0.84, 1.06, clamp(vAltura / 420.0 + 0.5, 0.0, 1.0));');
+  };
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   return mesh;
