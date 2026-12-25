@@ -48,6 +48,7 @@ const TEMPLATE = `
         <label>Cabeceo <input id="v-pitch" type="range" min="-60" max="60" step="1" value="0" /><output id="v-pitch-o">0°</output></label>
         <label>Alabeo <input id="v-roll" type="range" min="-90" max="90" step="1" value="0" /><output id="v-roll-o">0°</output></label>
       </div>
+      <p id="v-real" class="v-hint"></p>
       <details id="v-flight"><summary>Valores de vuelo</summary><div id="v-vuelo" class="v-flight-grid"></div></details>
     </div>
     <div id="v-world-panel" class="hidden">
@@ -119,6 +120,12 @@ export async function initVisor() {
   $('v-world').value = state.worldKey;
   $('v-radio').value = String(state.radio);
   $('v-radio-o').textContent = `${state.radio} m`;
+
+  function showReal(id) {
+    const r = getAircraft(id).real;
+    $('v-real').textContent = r ? `Real: Mach ${r.mach} · ${r.speedKmh.toLocaleString('es-ES')} km/h · ${r.engines}` : '';
+  }
+  showReal(state.planeId);
 
   function resetVuelo(id) {
     const spec = deriveSpec(getAircraft(id));
@@ -206,6 +213,7 @@ export async function initVisor() {
     state.planeId = e.target.value;
     scene.setAircraft(state.planeId);
     resetVuelo(state.planeId);
+    showReal(state.planeId);
     refreshAll();
   });
 
