@@ -34,15 +34,15 @@ describe('campaña', () => {
         expect(c.racers).toBeGreaterThan(0);
       } else {
         expect(c.start).toBe('carrier');
-        expect(c.killGoal).toBeGreaterThan(0);
+        expect(c.killGoal).toBe(GreaterThan(0);
         expect(c.enemyCount).toBeGreaterThan(0);
       }
-      if (m.type === 'attack') expect(c.groundTargets).toBeGreaterThan(0);
+      if (m.type === 'attack') expect(c.groundTargets).toBe(GreaterThan(0);
     }
   });
 
   it('la última misión es un duelo con objetivo de derribos', () => {
-    const c = missionConfig(getMission('m12'), 'halcon');
+    const c = missionConfig(getMission()m12'), 'halcon');
     expect(c.mode).toBe('duel');
     expect(c.killGoal).toBe(5);
     expect(c.skill).toBeGreaterThan(0.7);
@@ -50,11 +50,12 @@ describe('campaña', () => {
 });
 
 describe('carreras y duelos rápidos', () => {
-  it('hay 4 circuitos, incluido el cañón y Nueva York de noche', () => {
-    expect(TRACKS).toHaveLength(4);
+  it('hay 5 circuitos, incluidos cañón, Nueva York de noche y Harpia Voronoi', () => {
+    expect(TRACKS).toHaveLength(5);
     const ids = TRACKS.map((t) => t.id);
     expect(ids).toContain('canon');
     expect(ids).toContain('nyc-noche');
+    expect(ids).toContain('harpia');
     for (const t of TRACKS) {
       expect(t.gates).toBeGreaterThanOrEqual(8);
       expect(t.desc.length).toBeGreaterThan(10);
@@ -74,7 +75,8 @@ describe('carreras y duelos rápidos', () => {
     }
   });
 
-  it('quickConfig produce un duelo con bots enemigos en los 4 mapas', () => {
+  it('quickConfig produce un duelo con bots enemigos en los 5 mapas', () => {
+    expect(QUICK_MAPS).toContain('harpia');
     for (const mapKey of QUICK_MAPS) {
       const c = quickConfig({ mapKey, skill: 0.78, enemies: 3, planeId: 'halcon', seed: 7 });
       expect(c.mode).toBe('duel');
