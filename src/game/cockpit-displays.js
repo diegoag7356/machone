@@ -12,6 +12,20 @@ function makeTile(worldKey) {
   const S = 512 / 9000;
   const X = (x) => (x + 4500) * S;
   const Y = (z) => (z + 4500) * S;
+  if (worldKey === 'harpia') {
+    // mapa táctico: isla 100x100 a escala 8 centrada en 0,0 (800x800 de escena)
+    ctx.fillStyle = '#143c5c';
+    ctx.fillRect(0, 0, 512, 512);
+    const tile = getHarpiaTile();
+    if (tile) {
+      const sx = (800 / 9000) * 512;
+      ctx.drawImage(tile, X(-400), Y(-400), sx, sx);
+    }
+    ctx.strokeStyle = 'rgba(109,255,166,0.25)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(0, 0, 512, 512);
+    return c;
+  }
   if (worldKey === 'nyc' || worldKey === 'nyc-noche') {
     ctx.fillStyle = '#173a56';
     ctx.fillRect(0, 0, 512, 512);
@@ -138,6 +152,33 @@ function makeTile(worldKey) {
   ctx.lineWidth = 4;
   ctx.strokeRect(0, 0, 512, 512);
   return c;
+}
+
+let _harpiaTile = null;
+function getHarpiaTile() {
+  if (_harpiaTile !== null) return _harpiaTile;
+  _harpiaTile = false;
+  try {
+    const bytes = window.__machone && window.__machone.harpiaBytes;
+    if (!bytes || bytes.length !== 257 * 257) return _harpiaTile;
+    const c = document.createElement('canvas');
+    c.width = 257; c.height = 257;
+    const g = c.getContext('2d');
+    const img = g.createImageData(257, 257);
+    for (let i = 0; i < 257 * 257; i++) {
+      const h = (bytes[i] / 255) * 22;
+      let r, gg, b;
+      if (h < 0.9) { r = 190; gg = 170; b = 128; }
+      else if (h < 2.2) { r = 168; gg = 148; b = 107; }
+      else if (h > 18.5) { r = 237; gg = 240; b = 245; }
+      else if (h > 7.5) { r = 87; gg = 115; b = 74; }
+      else { r = 76; gg = 122; b = 59; }
+      img.data[i * 4] = r; img.data[i * 4 + 1] = gg; img.data[i * 4 + 2] = b; img.data[i * 4 + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    _harpiaTile = c;
+  } catch { /* sin miniatura */ }
+  return _harpiaTile;
 }
 
 const _tileCache = new Map();
