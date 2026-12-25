@@ -34,15 +34,15 @@ describe('campaña', () => {
         expect(c.racers).toBeGreaterThan(0);
       } else {
         expect(c.start).toBe('carrier');
-        expect(c.killGoal).toBe(GreaterThan(0);
+        expect(c.killGoal).toBeGreaterThan(0);
         expect(c.enemyCount).toBeGreaterThan(0);
       }
-      if (m.type === 'attack') expect(c.groundTargets).toBe(GreaterThan(0);
+      if (m.type === 'attack') expect(c.groundTargets).toBeGreaterThan(0);
     }
   });
 
   it('la última misión es un duelo con objetivo de derribos', () => {
-    const c = missionConfig(getMission()m12'), 'halcon');
+    const c = missionConfig(getMission('m12'), 'halcon');
     expect(c.mode).toBe('duel');
     expect(c.killGoal).toBe(5);
     expect(c.skill).toBeGreaterThan(0.7);
