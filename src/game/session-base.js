@@ -27,6 +27,7 @@ const GROUND_BASE = {
   japon: { x: 1560, z: 120, r: 250 },
   nyc: { x: 500, z: 1900, r: 270 },
   'nyc-noche': { x: 500, z: 1900, r: 270 },
+  harpia: { x: 0, z: 0, r: 220 },
 };
 
 function courseKey(world) {
