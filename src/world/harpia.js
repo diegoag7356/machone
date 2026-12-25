@@ -1,6 +1,7 @@
 // Mundo Harpia Voronoi 257: heightmap real 257x257 servido como bytes 0..255.
 import * as THREE from 'three';
-import { skyDome, sunLight, oceanPlane } from './env.js';
+import { createSky } from './sky.js';
+import { createOcean } from './ocean.js';
 
 export const HARPIA_SIZE = 257;
 export const HARPIA_X0 = -50;
@@ -92,12 +93,33 @@ export function createHarpia(q, bytes) {
   const scene = new THREE.Scene();
   const fog = 0xc9d9e6;
   scene.fog = new THREE.Fog(fog, 2600, 9000);
-  scene.add(skyDome(0x8fb8de, 0xf3e3c8));
-  sunLight(scene, new THREE.Vector3(-0.5, 0.8, 0.3), 1.05, 0xd9c7a8);
+  const sunDir = new THREE.Vector3(-0.5, 0.8, 0.3).normalize();
+  const sky = createSky({
+    top: 0x8fb8de,
+    horizon: 0xf3e3c8,
+    bottom: 0xc9d9e6,
+    sunColor: 0xfff0d8,
+    sunDir,
+    sunSize: 1.0,
+    sunGlow: 0.45,
+  });
+  scene.add(sky.group);
+  const sun = new THREE.DirectionalLight(0xd9c7a8, 1.05);
+  sun.position.copy(sunDir).multiplyScalar(600);
+  scene.add(sun);
+  scene.add(sun.target);
   scene.add(new THREE.AmbientLight(0x8899aa, 0.55));
-  const ocean = oceanPlane(14000, 0x2b5a7a);
-  ocean.position.y = -2;
-  scene.add(ocean);
+  const ocean = createOcean({
+    size: 14000,
+    seg: 48,
+    y: -2,
+    deep: 0x0e3558,
+    shallow: 0x2b5a7a,
+    sky: 0x8fb8de,
+    sunDir,
+    wave: 1.0,
+  });
+  scene.add(ocean.mesh);
 
   const N = HARPIA_SIZE;
   const seg = Math.min(256, Math.max(32, q.terrainSeg || 140));
@@ -151,7 +173,7 @@ export function createHarpia(q, bytes) {
   mesh.name = 'harpia-terrain';
   scene.add(mesh);
 
-  function groundY(x, z) {
+  function groundY(, z) {
     if (!sampler) return 0;
     return sampler.heightReal(x / SCALE, z / SCALE) * SCALE;
   }
@@ -164,15 +186,15 @@ export function createHarpia(q, bytes) {
     carrier: null,
     getHeight: (x, z) => groundY(x, z),
     update(dt, t, camera) {
-      ocean.position.x = camera.position.x;
-      ocean.position.z = camera.position.z;
+      sky.group.position.copy(camera.position);
+      ocean.update(t, null);
     },
     dispose() {
       scene.remove(mesh);
       geo.dispose();
-      mat.dispose();
-      ocean.geometry.dispose();
-      ocean.material.dispose();
+      imat.dispose();
+      ocean.mesh.geometry.dispose();
+      ocean.mesh.material.dispose();
     },
   };
 }
