@@ -173,7 +173,7 @@ export function createHarpia(q, bytes) {
   mesh.name = 'harpia-terrain';
   scene.add(mesh);
 
-  function groundY(, z) {
+  function groundY(x, z) {
     if (!sampler) return 0;
     return sampler.heightReal(x / SCALE, z / SCALE) * SCALE;
   }
@@ -192,7 +192,7 @@ export function createHarpia(q, bytes) {
     dispose() {
       scene.remove(mesh);
       geo.dispose();
-      imat.dispose();
+      mat.dispose();
       ocean.mesh.geometry.dispose();
       ocean.mesh.material.dispose();
     },
