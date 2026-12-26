@@ -21,14 +21,20 @@ export const PHYS = {
   brakeDrag: 3.0,
   stallSag: 15,
   stallPitchDrop: 0.95,
+  // Fase 9: sustentación, viento y pérdida de energía al tirar fuerte
+  pullLimit: 0.62,
+  pullDrag: 62,
+  pullSag: 6.5,
+  pullNoseDrop: 0.32,
+  windSpeed: 9,
 };
 
 /** Convierte las estadísticas 1..10 del avión en parámetros de vuelo. */
 export function deriveSpec(jet) {
   const s = jet.stats;
   const maxSpeed = 212 + s.vel * 11; // m/s con postquemador
-  const accelAB = 26 + s.vel * 1.7;
-  const accelMil = 9 + s.vel * 0.65;
+  const accelAB = 34 + s.vel * 2.15;
+  const accelMil = 8 + s.vel * 0.58;
   return {
     id: jet.id,
     maxSpeed,
@@ -39,7 +45,7 @@ export function deriveSpec(jet) {
     pitchRate: 0.6 + s.agi * 0.048,
     rollRate: 1.5 + s.agi * 0.1,
     yawRate: 0.32 + s.agi * 0.02,
-    turnRate: 0.2 + s.agi * 0.022,
+    turnRate: 0.24 + s.agi * 0.026,
     hp: 70 + s.arm * 9,
     dmg: 5 + s.fue * 1.25,
     fireRate: 13 + s.fue * 0.9,
@@ -63,6 +69,7 @@ export function createFlightState(x = 0, y = 1000, z = 0, yaw = 0, speed = 200) 
     yaw,
     pitch: 0,
     roll: 0,
+    t: 0,
   };
 }
 
@@ -75,6 +82,7 @@ export function copyFlightState(dst, src) {
   dst.ab = src.ab;
   dst.stalled = src.stalled;
   dst.gLoad = src.gLoad;
+  dst.t = src.t || 0;
   return dst;
 }
 
@@ -115,13 +123,16 @@ export function stepFlight(st, input = EMPTY_INPUT, dt, spec) {
 
   const pitchRate = spec.pitchRate * authority * (1.15 - 0.3 * speedNorm);
   const rollRate = spec.rollRate * authority;
-  // Giro coordinado: al inclinarse, el morro entra hacia el lado de la inclinación
-  const bankTurn = _r.y * spec.turnRate * authority;
+  // Giro coordinado: el morro entra hacia el lado de la inclinación. Recto no gira: no se gira en el sitio.
+  const bankTurn = _r.y * spec.turnRate * authority * 1.2;
+  // Tirar demasiado fuerte cuesta sustentación y velocidad (aviso físico, no pérdida total).
+  const highPull = clamp((Math.max(0, pitchIn) - PHYS.pullLimit) / (1 - PHYS.pullLimit), 0, 1) * authority;
 
-  let dPitch = pitchIn * pitchRate * dt;
+  let dPitch = pitchIn * pitchRate * dt - highPull * PHYS.pullNoseDrop * dt;
   if (stalled) dPitch += -PHYS.stallPitchDrop * dt;
   const dRoll = -rollIn * rollRate * dt;
-  const dYaw = -yawIn * spec.yawRate * authority * dt + bankTurn * dt;
+  // El pedal solo es timón: guiñada pequeña, nunca un giro sobre el eje vertical.
+  const dYaw = -yawIn * spec.yawRate * authority * 0.55 * dt + bankTurn * dt;
 
   q.multiply(_q1.setFromAxisAngle(AXIS_X, dPitch));
   q.multiply(_q2.setFromAxisAngle(AXIS_Z, dRoll));
@@ -135,14 +146,25 @@ export function stepFlight(st, input = EMPTY_INPUT, dt, spec) {
   const thrust = ab ? spec.accelAB : spec.accelMil * st.throttle;
   let drag = spec.dragK * st.speed * st.speed;
   if (inp.brake) drag += PHYS.brakeDrag * (st.speed / spec.maxSpeed) * 9;
+  // Tirar fuerte: más resistencia inducida (el avión pierde energía en el giro).
+  drag += highPull * PHYS.pullDrag * (0.35 + 0.65 * speedNorm);
   const gravity = -PHYS.gravity * _f.y * 0.82;
   st.speed = clamp(st.speed + (thrust - drag + gravity) * dt, 24, spec.maxSpeed * 1.3);
 
+  // Viento: deriva lateral suave y cambiante que afecta al rumbo sobre el suelo, no al morro.
+  st.t = (st.t || 0) + dt;
+  const windX = Math.sin(st.t * 0.13 + st.pos.z * 0.00025) * PHYS.windSpeed;
+  const windZ = Math.cos(st.t * 0.1 + st.pos.x * 0.00025) * PHYS.windSpeed * 0.6;
+
   // Inercia: la velocidad tiende al vector del morro, no va pegada a él
   _t.copy(_f).multiplyScalar(st.speed);
+  _t.x += windX;
+  _t.z += windZ;
   const k = 1 - Math.exp(-PHYS.inertia * dt);
   st.vel.lerp(_t, k);
   if (stalled) st.vel.y -= PHYS.stallSag * dt * (1 - st.speed / stall);
+  // Pérdida de sustentación al tirar demasiado fuerte
+  if (highPull > 0) st.vel.y -= highPull * PHYS.pullSag * dt;
 
   st.pos.addScaledVector(st.vel, dt);
 
