@@ -71,7 +71,7 @@ export class Effects {
 
   spawn({ pos, vel = [0, 0, 0], life = 0.6, size0 = 6, size1 = 16, color = 0xffffff, opacity = 1, additive = true, tex = 'glow', drag = 0, gravity = 0, fadePow = 1, rot = null, grow = 0.5, spin = 0 }) {
     // Presupuesto de partículas en calidad baja: los mismos efectos con menos sprites vivos (menos draw calls).
-    if (this.lowFx && this.active.length >= 96) return null;
+    if (this.lowFx && this.active.length >= 18) return null;
     const s = this._acquire(additive);
     const m = s.material;
     m.map = tex === 'cloud' ? cloudTexture(0) : tex === 'cloud1' ? cloudTexture(1) : tex === 'cloud2' ? cloudTexture(2) : tex === 'ring' ? ringTexture() : glowTexture();
@@ -153,7 +153,7 @@ export class Effects {
     // destello inicial (contenido: se ve el fuego sin quemar la pantalla)
     this.spawn({ pos: p, life: 0.13, size0: 12 * scale, size1: 38 * scale, color: 0xffe2a4, opacity: 0.85 });
     // núcleo incandescente (muy corto, se ve desde lejos)
-    const nCore = this.lowFx ? 2 : 4;
+    const nCore = this.lowFx ? 1 : 4;
     for (let i = 0; i < nCore; i++) {
       const a = Math.random() * Math.PI * 2;
       this.spawn({
@@ -169,7 +169,7 @@ export class Effects {
       });
     }
     // bola de fuego: muchos puffs medianos en vez de un disco gigante
-    const nFire = this.lowFx ? 9 : 18;
+    const nFire = this.lowFx ? 3 : 18;
     for (let i = 0; i < nFire; i++) {
       const a = Math.random() * Math.PI * 2;
       const b = rnd(-0.7, 1.0);
@@ -187,7 +187,7 @@ export class Effects {
       });
     }
     // humo negro persistente
-    const nSmoke = this.lowFx ? 7 : 16;
+    const nSmoke = this.lowFx ? 2 : 16;
     for (let i = 0; i < nSmoke; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = rnd(3, 15) * scale;
@@ -206,10 +206,10 @@ export class Effects {
       });
     }
     // chispas y restos
-    this.sparks(pos, 0xffd27a, Math.round((this.lowFx ? 5 : 10) * scale), 1.2 * scale);
+    if (!this.lowFx) this.sparks(pos, 0xffd27a, Math.round(10 * scale), 1.2 * scale);
     this._debris(p, scale);
     // ascuas que salen despedidas y caen
-    const nEmber = this.lowFx ? 4 : 8;
+    const nEmber = this.lowFx ? 0 : 8;
     for (let i = 0; i < nEmber; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = rnd(16, 46) * scale;
@@ -228,7 +228,7 @@ export class Effects {
     }
     // doble onda de choque: una rápida y otra amplia que se abre despacio
     this.spawn({ pos: p, life: 0.28, size0: 8 * scale, size1: 60 * scale, color: 0xffe2b0, opacity: 0.42, tex: 'ring', grow: 0.6 });
-    this.spawn({ pos: p, life: 0.55, size0: 12 * scale, size1: 110 * scale, color: 0xffd9a0, opacity: 0.18, tex: 'ring', grow: 0.75 });
+    if (!this.lowFx) this.spawn({ pos: p, life: 0.55, size0: 12 * scale, size1: 110 * scale, color: 0xffd9a0, opacity: 0.18, tex: 'ring', grow: 0.75 });
     this.light.position.set(p[0], p[1] + 4, p[2]);
     // luz de la explosión: alumbra sin teñir toda la vista durante medio segundo
     this.lightPeak = 30 * scale;
@@ -238,7 +238,7 @@ export class Effects {
   }
 
   _debris(p, scale) {
-    const n = this.lowFx ? 4 : 7;
+    const n = this.lowFx ? 1 : 7;
     for (let i = 0; i < n; i++) {
       let m = this.debrisPool.pop();
       if (!m) m = new THREE.Mesh(this.debrisGeo, this.debrisMat);
@@ -285,6 +285,12 @@ export class Effects {
   }
 
   smokeTrail(pos, size = 8, color = 0xbfc4cc, life = 1.0, opacity = 0.42, vel = null) {
+    // En calidad baja la estela de los misiles sale más espaciada (1 sprite por cada 6 llamadas) y dura menos.
+    if (this.lowFx) {
+      this._trailN = (this._trailN || 0) + 1;
+      if (this._trailN % 6 !== 0) return;
+      life = Math.min(life, 0.2);
+    }
     this.spawn({
       pos: [pos.x, pos.y, pos.z],
       vel: vel || [rnd(-3, 3), rnd(1, 5), rnd(-3, 3)],
