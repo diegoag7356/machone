@@ -195,6 +195,9 @@ export function drawHud(ctx, W, H, session, camera) {
   }
 
   // ---------- Arriba derecha: estado ----------
+  // Zona ocupada por el bloque de estado: los marcadores de objetivo se apartan de ella.
+  let statusLeft = 0;
+  let statusBottom = 0;
   let rx = W - 100 * s;
   // En táctil el botón de pausa ocupa la esquina superior derecha: bajamos el estado para no taparlo.
   let ry = topPad + (touch ? 48 : 0) + (W < 700 ? 46 * s : 0);
@@ -228,6 +231,8 @@ export function drawHud(ctx, W, H, session, camera) {
   ctx.fillRect(rx - bw, ry + 6 * s, bw * st.throttle, 6 * s);
   ctx.fillStyle = st.ab ? '#ffb070' : 'rgba(200,225,235,0.8)';
   ctx.fillText(st.ab ? 'POSTQUEMADOR' : `MOTOR ${Math.round(st.throttle * 100)}%`, rx, ry + 24 * s);
+  statusLeft = rx - bw - 12 * s;
+  statusBottom = ry + 32 * s;
 
   // ---------- Radar (abajo derecha; en cabina ya está en el MFD) ----------
   const R = 86 * s;
@@ -304,6 +309,7 @@ export function drawHud(ctx, W, H, session, camera) {
   const enemies = session.aliveEnemies();
   for (const e of enemies) {
     const pr = project(e.state.pos, camera, W, H);
+    if (pr.x > statusLeft && pr.y > -40 && pr.y < statusBottom + 16 * s) pr.y = statusBottom + 16 * s;
     if (pr.behind || pr.x < -40 || pr.x > W + 40 || pr.y < -40 || pr.y > H + 40) continue;
     const dist = e.state.pos.distanceTo(st.pos);
     const isT = e === p.lockTarget;
@@ -339,6 +345,7 @@ export function drawHud(ctx, W, H, session, camera) {
   for (const g of session.ground) {
     if (!g.alive) continue;
     const pr = project(g.state.pos, camera, W, H);
+    if (pr.x > statusLeft && pr.y >= -40 && pr.y < statusBottom + 16 * s) pr.y = statusBottom + 16 * s;
     if (pr.behind || pr.x < 0 || pr.x > W || pr.y < 0 || pr.y > H) continue;
     const dist = g.state.pos.distanceTo(st.pos);
     const isT = g === p.lockTarget;
@@ -355,6 +362,7 @@ export function drawHud(ctx, W, H, session, camera) {
   if (session.isRace && session.gates.length && session.race && !session.race.finished) {
     const g = session.gates[session.race.next % session.gates.length];
     const pr = project(g.pos, camera, W, H);
+    if (pr.x > statusLeft && pr.y > -40 && pr.y < statusBottom + 16 * s) pr.y = statusBottom + 16 * s;
     const dist = g.pos.distanceTo(st.pos);
     ctx.strokeStyle = '#ffd66b';
     ctx.fillStyle = '#ffd66b';
@@ -434,7 +442,7 @@ export function drawHud(ctx, W, H, session, camera) {
     if (st.stalled) {
       const blink = Math.sin(time * 12) > 0;
       ctx.fillStyle = blink ? RED : 'rgba(255,90,74,0.5)';
-      ctx.font = `400 ${Math.round(46 * s)}px 'Bebas Neue', Rajdhani, sans-serif`;
+      ctx.font = `400 ${Math.round(46 * s)}px 'Bebas Neue', Rajdhani, Inter, sans-serif`;
       ctx.fillText('PÉRDIDA', W / 2, H * 0.34);
       ctx.fillStyle = '#ffd0c8';
       ctx.font = `700 ${Math.round(14 * s)}px Rajdhani, Inter, sans-serif`;
