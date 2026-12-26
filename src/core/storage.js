@@ -7,6 +7,7 @@ const DEFAULTS = {
   sound: true,
   quality: 'auto', // auto | alta | media | baja
   sensitivity: 1,
+  touchSens: 'normal', // suave | normal | rapida (joystick táctil)
   invertY: false,
   showFps: false, // contador de FPS (oculto por defecto)
   controlsSize: 'normal', // normal | grande (botones táctiles)

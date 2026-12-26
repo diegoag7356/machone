@@ -19,8 +19,8 @@ export const PHYS = {
   inertia: 4.2,
   gravity: 9.81,
   brakeDrag: 3.0,
-  stallSag: 15,
-  stallPitchDrop: 0.95,
+  stallSag: 13,
+  stallPitchDrop: 1.25,
   // Fase 9: sustentación, viento y pérdida de energía al tirar fuerte
   pullLimit: 0.62,
   pullDrag: 30,
@@ -129,7 +129,8 @@ export function stepFlight(st, input = EMPTY_INPUT, dt, spec) {
   const highPull = clamp((Math.max(0, pitchIn) - PHYS.pullLimit) / (1 - PHYS.pullLimit), 0, 1) * authority;
 
   let dPitch = pitchIn * pitchRate * dt - highPull * PHYS.pullNoseDrop * dt;
-  if (stalled) dPitch += -PHYS.stallPitchDrop * dt;
+  // Pérdida: el morro cae con claridad; si sueltas el mando (pitch <= 0.25) la caída ayuda a recuperar velocidad.
+  if (stalled) dPitch += -PHYS.stallPitchDrop * dt * (pitchIn > 0.25 ? 1 : 1.35);
   const dRoll = -rollIn * rollRate * dt;
   // El pedal solo es timón: guiñada pequeña, nunca un giro sobre el eje vertical.
   const dYaw = -yawIn * spec.yawRate * authority * 0.25 * dt + bankTurn * dt;
@@ -149,7 +150,9 @@ export function stepFlight(st, input = EMPTY_INPUT, dt, spec) {
   // Tirar fuerte: más resistencia inducida (el avión pierde energía en el giro).
   drag += highPull * PHYS.pullDrag * (0.35 + 0.65 * speedNorm);
   const gravity = -PHYS.gravity * _f.y * 0.82;
-  st.speed = clamp(st.speed + (thrust - drag + gravity) * dt, 24, spec.maxSpeed * 1.3);
+  // En pérdida y con el mando suelto, el morro abajo devuelve algo de energía (recuperación sola).
+  const recover = stalled && pitchIn <= 0.25 && _f.y < 0 ? PHYS.gravity * -_f.y * 0.45 : 0;
+  st.speed = clamp(st.speed + (thrust - drag + gravity + recover) * dt, 24, spec.maxSpeed * 1.3);
 
   // Viento: deriva lateral suave y cambiante que afecta al rumbo sobre el suelo, no al morro.
   st.t = (st.t || 0) + dt;

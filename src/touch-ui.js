@@ -1,4 +1,6 @@
 // MachOne — controles táctiles (joystick y botones) extraídos de app.js.
+import { getSettings, setSettings } from './core/storage.js';
+
 export function setupTouch(app, $) {
   const stick = $('stick');
   const knob = $('stick-knob');
@@ -66,4 +68,34 @@ export function setupTouch(app, $) {
   hold('t-missile', () => app.input.press('missile'));
   hold('t-flare', () => app.input.press('flare'));
   hold('t-view', () => app.input.press('view'));
+
+  // Opciones: sensibilidad del joystick táctil (suave / normal / rápida), guardada en localStorage.
+  const grid = document.querySelector('#screen-options .opts-grid');
+  if (grid && !document.getElementById('opt-touch-sens')) {
+    const field = document.createElement('div');
+    field.className = 'field';
+    field.innerHTML = '<span>Sensibilidad del joystick táctil</span><div class="chips" id="opt-touch-sens"></div>';
+    grid.appendChild(field);
+    const cont = field.querySelector('#opt-touch-sens');
+    const items = [{ v: 'suave', l: 'Suave' }, { v: 'normal', l: 'Normal' }, { v: 'rapida', l: 'Rápida' }];
+    const paint = () => {
+      const cur = getSettings().touchSens || 'normal';
+      cont.innerHTML = '';
+      for (const it of items) {
+        const b = document.createElement('button');
+        b.className = 'chip' + (it.v === cur ? ' active' : '');
+        b.dataset.v = it.v;
+        b.textContent = it.l;
+        b.addEventListener('click', () => {
+          app.audio.uiClick();
+          setSettings({ touchSens: it.v });
+          app.input.touchSens = it.v;
+          paint();
+        });
+        cont.appendChild(b);
+      }
+    };
+    paint();
+  }
+  app.input.touchSens = getSettings().touchSens || 'normal';
 }
