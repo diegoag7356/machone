@@ -115,8 +115,27 @@ export function createOnlineUI({ app, $, chipItems, ensureShowcase, startGame, s
 
   function wireRoom(room) {
     const o = app.online;
+    // Alguien se va a mitad de partida: se quita su avión, se avisa y se ajusta el recuento.
+    const dropRemote = (id, name) => {
+      const s = app.session;
+      if (!s || !s.isOnline) return;
+      const r = s.remotes.get(id);
+      if (!r) return;
+      r.jet.group.visible = false;
+      s.group.remove(r.jet.group);
+      s.remotes.delete(id);
+      s.notice(`${name || r.name || 'RIVAL'} SALIÓ DE LA PARTIDA`, 3.2, 'warn');
+      if (o.match) {
+        o.match.playersCount = Math.max(1, (o.match.playersCount || 1) - 1);
+        if (o.match.mode === 'race' && Object.keys(o.match.finishedPeers).length >= o.match.playersCount) showOnlineResults();
+      }
+    };
     room.on('players', (players) => {
       o.players = players;
+      if (app.session && app.session.isOnline) {
+        const ids = new Set(players.map((p) => p.id));
+        for (const id of [...app.session.remotes.keys()]) if (!ids.has(id)) dropRemote(id);
+      }
       if (app.screen === 'online') renderLobby();
       if (room.isHost) room.broadcastLobby(o.lobby);
     });
@@ -127,6 +146,14 @@ export function createOnlineUI({ app, $, chipItems, ensureShowcase, startGame, s
     });
     room.on('hello', () => {
       if (room.isHost) room.broadcastLobby(o.lobby);
+    });
+    room.on('bye', (payload) => {
+      if (payload && payload.id) dropRemote(payload.id, nameOf(payload.id));
+    });
+    room.on('host', () => {
+      // Si se va el anfitrión, el siguiente piloto más antiguo toma el mando y reparte la configuración.
+      if (room.isHost) room.broadcastLobby(o.lobby);
+      if (app.screen === 'online') renderLobby();
     });
     room.on('start', (payload) => {
       if (app.screen === 'play') return;
