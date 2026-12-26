@@ -27,6 +27,17 @@ function roundelMat(key) {
  * @param {object} jetDef ficha de AIRCRAFT
  * @param {object} opts { enemy, roundel }
  */
+const navMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+function paintVerts(geo, hex) {
+  const c = new THREE.Color(hex);
+  const n = geo.attributes.position.count;
+  const arr = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(arr, 3));
+  return geo;
+}
+const staticGeoCache = new Map();
+
 export function buildJet(jetDef, { enemy = false, roundel = null } = {}) {
   const v = jetDef.visual;
   const L = v.len;
@@ -126,7 +137,7 @@ export function buildJet(jetDef, { enemy = false, roundel = null } = {}) {
     }
 
     // luz de navegación en la punta del ala (roja a babor, verde a estribor)
-    const nav = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), basicMat(sx < 0 ? 0xff3b2f : 0x3bff6a));
+    const nav = new THREE.Mesh(paintVerts(new THREE.SphereGeometry(0.09, 6, 5), sx < 0 ? 0xff3b2f : 0x3bff6a), navMat);
     nav.position.set(sx * (halfSpan + 0.02), tipY + 0.02, tipZ + tipChord * 0.35);
     group.add(nav);
   }
@@ -178,16 +189,27 @@ export function buildJet(jetDef, { enemy = false, roundel = null } = {}) {
 
   // ---------- Motores: toberas y postquemador ----------
   const tailZ = L * 0.47;
-  const nozzles = [];
-  const flames = [];
   const engX = v.twinEngine ? [-(v.engineX || W * 0.3), v.engineX || W * 0.3] : [0];
   const engY = bodyY + (v.intake === 'nacelle' ? -H * 0.17 : -H * 0.04);
   const engR = v.engineR || 0.5;
   // Materiales de motor compartidos entre todos los motores del mismo avión.
   const glowMat = new THREE.MeshBasicMaterial({ color: enemy ? 0x7a2a1a : 0x8a3a18 });
-  const fMat = new THREE.MeshBasicMaterial({ color: 0xff9a3c, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-  const coreMat = new THREE.MeshBasicMaterial({ color: 0xbfe0ff, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  // Postquemador en dos mallas (llama+núcleo con color por vértice, y diamantes) para todos los motores.
+  const abMat = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const dMat = new THREE.MeshBasicMaterial({ color: 0xffe0b0, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const prep = (geo, hex) => {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    if (!g.attributes.normal) g.computeVertexNormals();
+    if (hex !== undefined) paintVerts(g, hex);
+    return g;
+  };
+  const glowGeos = [];
+  const abGeos = [];
+  const dParts = [];
+  const flameGeo = new THREE.ConeGeometry(engR * 0.62, 4.8, 12, 1, true);
+  flameGeo.rotateX(Math.PI / 2);
+  const coreGeo = new THREE.ConeGeometry(engR * 0.32, 2.6, 8, 1, true);
+  coreGeo.rotateX(Math.PI / 2);
   for (const ex of engX) {
     const noz = new THREE.Mesh(new THREE.CylinderGeometry(engR * 0.84, engR, 1.5, 14, 1, true), mats.nozzle);
     noz.rotation.x = Math.PI / 2;
@@ -197,37 +219,35 @@ export function buildJet(jetDef, { enemy = false, roundel = null } = {}) {
     petal.rotation.x = Math.PI / 2;
     petal.position.set(ex, engY, tailZ - 0.55);
     group.add(petal);
-    const glow = new THREE.Mesh(new THREE.CircleGeometry(engR * 0.8, 14), glowMat);
-    glow.position.set(ex, engY, tailZ + 0.62);
-    group.add(glow);
-    nozzles.push(glow);
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(engR * 0.62, 4.8, 12, 1, true), fMat);
-    flame.rotation.x = Math.PI / 2;
-    flame.position.set(ex, engY, tailZ + 0.7 + 2.4);
-    flame.visible = false;
-    group.add(flame);
-    const core = new THREE.Mesh(new THREE.ConeGeometry(engR * 0.32, 2.6, 8, 1, true), coreMat);
-    core.rotation.x = Math.PI / 2;
-    core.position.set(ex, engY, tailZ + 0.7 + 1.3);
-    core.visible = false;
-    group.add(core);
-    const diamonds = new THREE.Group();
-    const dParts = [];
+    const gg = prep(new THREE.CircleGeometry(engR * 0.8, 14));
+    gg.translate(ex, 0, 0);
+    glowGeos.push(gg);
+    const fg = prep(flameGeo.clone(), 0xff9a3c);
+    fg.translate(ex, 0, 2.4);
+    abGeos.push(fg);
+    const cg = prep(coreGeo.clone(), 0xbfe0ff);
+    cg.translate(ex, 0, 1.3);
+    abGeos.push(cg);
     for (let i = 0; i < 3; i++) {
-      const dg = new THREE.ConeGeometry(engR * (0.34 - i * 0.07), 0.55, 8, 1, true).toNonIndexed();
+      const dg = prep(new THREE.ConeGeometry(engR * (0.34 - i * 0.07), 0.55, 8, 1, true));
       dg.rotateX(Math.PI / 2);
-      dg.translate(0, 0, 1.0 + i * 1.05 - 0.7);
+      dg.translate(ex, 0, 1.0 + i * 1.05 - 0.7);
       dParts.push(dg);
     }
-    const dMerged = mergeGeometries(dParts, false) || dParts[0];
-    for (const p of dParts) if (p !== dMerged) p.dispose();
-    const dMesh = new THREE.Mesh(dMerged, dMat);
-    diamonds.add(dMesh);
-    diamonds.position.set(ex, engY, tailZ + 0.7);
-    diamonds.visible = false;
-    group.add(diamonds);
-    flames.push({ flame, core, diamonds });
   }
+  flameGeo.dispose();
+  coreGeo.dispose();
+  const glowMesh = new THREE.Mesh(mergeGeometries(glowGeos, false) || glowGeos[0], glowMat);
+  glowMesh.position.set(0, engY, tailZ + 0.62);
+  group.add(glowMesh);
+  const abMesh = new THREE.Mesh(mergeGeometries(abGeos, false) || abGeos[0], abMat);
+  abMesh.position.set(0, engY, tailZ + 0.7);
+  abMesh.visible = false;
+  group.add(abMesh);
+  const abDiamonds = new THREE.Mesh(mergeGeometries(dParts, false) || dParts[0], dMat);
+  abDiamonds.position.set(0, engY, tailZ + 0.7);
+  abDiamonds.visible = false;
+  group.add(abDiamonds);
 
   // ---------- Emblemas en las alas ----------
   const rk = enemy ? roundel || 'jp' : roundel || v.roundel;
@@ -273,28 +293,55 @@ export function buildJet(jetDef, { enemy = false, roundel = null } = {}) {
   group.add(gear);
 
   // ---------- Optimización: fusiona las piezas estáticas por material ----------
-  const dynamic = new Set([beacon, ...nozzles, ...flames.flatMap((f) => [f.flame, f.core])]);
+  const dynamic = new Set([beacon, glowMesh, abMesh, abDiamonds]);
   const buckets = new Map();
+  const addGeo = (mat, g) => {
+    if (!g.attributes.normal) g.computeVertexNormals();
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    for (const name of Object.keys(g.attributes)) {
+      const keep = name === 'position' || name === 'normal' || name === 'uv' || (mat === navMat && name === 'color');
+      if (!keep) g.deleteAttribute(name);
+    }
+    const key = mat.uuid;
+    if (!buckets.has(key)) buckets.set(key, { mat, geos: [] });
+    buckets.get(key).geos.push(g);
+  };
+  // Las superficies de control pasan a la malla estática (menos draw calls; el giro de alerones es sutil).
+  for (const pv of [...ailerons.map((a) => a.pivot), ...elevators.map((e) => e.pivot), ...rudders]) {
+    pv.updateMatrix();
+    for (const cm of [...pv.children]) {
+      if (!cm.isMesh) continue;
+      cm.updateMatrix();
+      const g = cm.geometry.index ? cm.geometry.toNonIndexed() : cm.geometry.clone();
+      g.applyMatrix4(pv.matrix.clone().multiply(cm.matrix));
+      addGeo(cm.material, g);
+    }
+    group.remove(pv);
+  }
+  ailerons.length = 0;
+  elevators.length = 0;
+  rudders.length = 0;
   for (const c of [...group.children]) {
     if (!c.isMesh || dynamic.has(c)) continue;
-    const key = c.material.uuid;
-    if (!buckets.has(key)) buckets.set(key, { mat: c.material, geos: [] });
     c.updateMatrix();
     const g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone();
     g.applyMatrix4(c.matrix);
-    // normaliza atributos para poder fusionar (position, normal, uv)
-    if (!g.attributes.normal) g.computeVertexNormals();
-    if (!g.attributes.uv) {
-      const n = g.attributes.position.count;
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
-    }
-    for (const name of Object.keys(g.attributes)) {
-      if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
-    }
-    buckets.get(key).geos.push(g);
+    addGeo(c.material, g);
     group.remove(c);
   }
-  for (const { mat, geos } of buckets.values()) {
+  // Caché de geometrías fusionadas por modelo: los aviones del mismo tipo comparten geometría.
+  const rkCache = enemy ? roundel || 'jp' : roundel || v.roundel;
+  const cacheKey = `${jetDef.id || jetDef.name || L}_${rkCache || ''}_${v.twinEngine ? 1 : 0}_${v.twinTail ? 1 : 0}_${engX.length}`;
+  const cached = staticGeoCache.get(cacheKey);
+  const list = [...buckets.values()];
+  const useCache = cached && cached.length === list.length && cached.every((geos, i) => geos.length === list[i].geos.length);
+  if (useCache) {
+    for (let i = 0; i < list.length; i++) {
+      for (const g of list[i].geos) g.dispose();
+      list[i].geos = cached[i];
+    }
+  }
+  for (const { mat, geos } of list) {
     if (!geos.length) continue;
     let merged = null;
     try {
@@ -310,6 +357,7 @@ export function buildJet(jetDef, { enemy = false, roundel = null } = {}) {
       for (let i = 0; i < geos.length; i++) group.add(new THREE.Mesh(geos[i], mat));
     }
   }
+  if (!useCache) staticGeoCache.set(cacheKey, list.map((b) => b.geos));
 
   let abLevel = 0;
   let gearTarget = 0; // 0 arriba, 1 abajo
@@ -326,17 +374,14 @@ export function buildJet(jetDef, { enemy = false, roundel = null } = {}) {
     length: L,
     setAB(level) {
       abLevel = clamp(level, 0, 1);
-      for (const n of nozzles) n.material.color.setHex(abLevel > 0.05 ? 0xffc070 : enemy ? 0x7a2a1a : 0x8a3a18);
-      for (const f of flames) {
-        const on = abLevel > 0.05;
-        f.flame.visible = on;
-        f.core.visible = on;
-        f.diamonds.visible = on;
-        f.flame.scale.set(0.8 + abLevel * 0.3, 0.5 + abLevel * 0.7, 0.8 + abLevel * 0.3);
-        f.flame.material.opacity = 0.28 + abLevel * 0.36;
-        f.core.scale.set(0.8 + abLevel * 0.3, 0.4 + abLevel * 0.9, 0.8 + abLevel * 0.3);
-        f.diamonds.scale.setScalar(0.7 + abLevel * 0.45);
-      }
+      glowMat.color.setHex(abLevel > 0.05 ? 0xffc070 : enemy ? 0x7a2a1a : 0x8a3a18);
+      const on = abLevel > 0.05;
+      abMesh.visible = on;
+      abDiamonds.visible = on;
+      const rad = 0.8 + abLevel * 0.3;
+      abMesh.scale.set(rad, rad, 0.5 + abLevel * 0.7);
+      abMat.opacity = 0.28 + abLevel * 0.36;
+      abDiamonds.scale.setScalar(0.7 + abLevel * 0.45);
     },
     /** Superficies de control: pitch/roll/yaw en -1..1. */
     setControls(pitch, roll, yaw) {
@@ -371,10 +416,8 @@ export function buildJet(jetDef, { enemy = false, roundel = null } = {}) {
       beacon.visible = Math.sin(time * 5.2) > 0.55;
       if (abLevel > 0.05) {
         const fl = 0.9 + 0.1 * Math.sin(time * 47 + L);
-        for (const f of flames) {
-          f.flame.scale.x = (0.8 + abLevel * 0.3) * fl;
-          f.flame.scale.z = (0.8 + abLevel * 0.3) * fl;
-        }
+        abMesh.scale.x = (0.8 + abLevel * 0.3) * fl;
+        abMesh.scale.y = (0.8 + abLevel * 0.3) * fl;
       }
     },
   };
