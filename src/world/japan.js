@@ -1,5 +1,6 @@
 // Escenario Japón: Monte Fuji, bahía, Tokio con Tokyo Tower y portaviones al atardecer.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeNoise2D, fbm, mulberry32, smoothstep, clamp } from '../core/rng.js';
 import { createSky } from './sky.js';
 import { createOcean } from './ocean.js';
@@ -216,44 +217,49 @@ export function createJapan(q = {}) {
   const city = createBuildingField(buildings, false);
   scene.add(city);
 
-  // Tokyo Tower (roja y blanca)
+  // Tokyo Tower (roja y blanca) — piezas fusionadas por material (3 draw calls)
   const tower = new THREE.Group();
   const red = new THREE.MeshStandardMaterial({ color: 0xd9432b, roughness: 0.55, metalness: 0.3 });
   const white = new THREE.MeshStandardMaterial({ color: 0xf0efe8, roughness: 0.55, metalness: 0.2 });
+  const winMat = new THREE.MeshStandardMaterial({ color: 0x22303f, roughness: 0.2, metalness: 0.6, emissive: 0x6fa0d0, emissiveIntensity: 0.35 });
+  const towerBuckets = new Map([[red, []], [white, []], [winMat, []]]);
+  const addTowerGeo = (mat, geo, pos, rotY = 0) => {
+    let g = geo.index ? geo.toNonIndexed() : geo.clone();
+    g.applyMatrix4(new THREE.Matrix4().makeRotationY(rotY).setPosition(pos.x, pos.y, pos.z));
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal' && n !== 'uv') g.deleteAttribute(n);
+    towerBuckets.get(mat).push(g);
+  };
   const segH = [52, 46, 40, 36, 34, 34];
   let ty = 0;
   let r0 = 19;
   for (let i = 0; i < segH.length; i++) {
     const r1 = r0 * 0.72;
-    const seg = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, segH[i], 4, 1), i % 2 === 0 ? red : white);
-    seg.rotation.y = Math.PI / 4;
-    seg.position.y = ty + segH[i] / 2;
-    seg.castShadow = true;
-    tower.add(seg);
+    addTowerGeo(i % 2 === 0 ? red : white, new THREE.CylinderGeometry(r1, r0, segH[i], 4, 1), new THREE.Vector3(0, ty + segH[i] / 2, 0), Math.PI / 4);
     // patas en el primer tramo
     if (i === 0) {
       for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(3.2, 6, 3.2), red);
-        leg.position.set(sx * r0 * 0.62, 3, sz * r0 * 0.62);
-        tower.add(leg);
+        addTowerGeo(red, new THREE.BoxGeometry(3.2, 6, 3.2), new THREE.Vector3(sx * r0 * 0.62, 3, sz * r0 * 0.62));
       }
     }
     ty += segH[i];
     r0 = r1;
   }
   // mirador
-  const deckA = new THREE.Mesh(new THREE.CylinderGeometry(r0 * 2.2, r0 * 2.0, 14, 8), white);
-  deckA.position.y = 108;
-  tower.add(deckA);
-  const deckWin = new THREE.Mesh(new THREE.CylinderGeometry(r0 * 2.25, r0 * 2.25, 5, 8), new THREE.MeshStandardMaterial({ color: 0x22303f, roughness: 0.2, metalness: 0.6, emissive: 0x6fa0d0, emissiveIntensity: 0.35 }));
-  deckWin.position.y = 108;
-  tower.add(deckWin);
-  const deckB = new THREE.Mesh(new THREE.CylinderGeometry(r0 * 1.5, r0 * 1.5, 9, 8), red);
-  deckB.position.y = 186;
-  tower.add(deckB);
-  const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.8, 50, 6), white);
-  antenna.position.y = ty + 20;
-  tower.add(antenna);
+  addTowerGeo(white, new THREE.CylinderGeometry(r0 * 2.2, r0 * 2.0, 14, 8), new THREE.Vector3(0, 108, 0));
+  addTowerGeo(winMat, new THREE.CylinderGeometry(r0 * 2.25, r0 * 2.25, 5, 8), new THREE.Vector3(0, 108, 0));
+  addTowerGeo(red, new THREE.CylinderGeometry(r0 * 1.5, r0 * 1.5, 9, 8), new THREE.Vector3(0, 186, 0));
+  addTowerGeo(white, new THREE.CylinderGeometry(0.6, 1.8, 50, 6), new THREE.Vector3(0, ty + 20, 0));
+  for (const [mat, geos] of towerBuckets) {
+    if (!geos.length) continue;
+    const merged = mergeGeometries(geos, false);
+    for (const g of geos) g.dispose();
+    if (merged) {
+      const m = new THREE.Mesh(merged, mat);
+      m.castShadow = true;
+      tower.add(m);
+    }
+  }
   tower.position.set(TOKYO.x - 360, TOKYO.h, TOKYO.z + 90);
   tower.scale.setScalar(1.0);
   scene.add(tower);
