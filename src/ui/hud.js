@@ -21,11 +21,15 @@ export function drawHud(ctx, W, H, session, camera) {
   if (!session) return;
   const p = session.player;
   const st = p.state;
-  const s = clamp(Math.min(W, H) / 760, 0.62, 1.15);
   const cockpitOn = session.cockpit.group.visible;
   const touch = !!session.uiTouch || (typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  // En móvil el HUD no baja de 0.76 para que textos y líneas se lean en pantalla pequeña.
+  const s = clamp(Math.min(W, H) / 760, touch ? 0.76 : 0.62, 1.15);
   const time = session.time;
   const yaw = st.yaw;
+  // Sombra oscura barata bajo textos y líneas: se leen sobre cielo claro y sobre el mar.
+  ctx.shadowColor = 'rgba(1,8,14,0.88)';
+  ctx.shadowBlur = 2;
 
   // ---------- Viñeta de daño ----------
   if (p.hitFlash > 0.02 || p.hp / p.maxHp < 0.3) {
@@ -49,7 +53,7 @@ export function drawHud(ctx, W, H, session, camera) {
     ctx.translate(cx, cy);
     ctx.rotate(-st.roll);
     const ppd = 5.5 * s;
-    ctx.lineWidth = Math.max(2.2, 3 * s);
+    ctx.lineWidth = Math.max(2.6, 3.4 * s);
     for (let d = -30; d <= 30; d += 10) {
       const y = (st.pitch - (d * Math.PI) / 180) * (180 / Math.PI) * ppd;
       if (Math.abs(y) > H * 0.32) continue;
@@ -76,7 +80,7 @@ export function drawHud(ctx, W, H, session, camera) {
     ctx.restore();
     // retícula
     ctx.strokeStyle = GREEN;
-    ctx.lineWidth = Math.max(2.6, 3.4 * s);
+    ctx.lineWidth = Math.max(3, 3.8 * s);
     ctx.beginPath();
     ctx.moveTo(cx - 24 * s, cy);
     ctx.lineTo(cx - 7 * s, cy);
@@ -295,7 +299,7 @@ export function drawHud(ctx, W, H, session, camera) {
     const isT = e === p.lockTarget;
     const col = isT ? '#ffffff' : '#ff8a6a';
     ctx.strokeStyle = col;
-    ctx.lineWidth = isT ? 2.2 : 1.4;
+    ctx.lineWidth = isT ? 2.6 : 1.8;
     const r = (isT ? 17 : 11) * s;
     ctx.globalAlpha = isT ? 1 : 0.8;
     ctx.beginPath();
@@ -330,7 +334,7 @@ export function drawHud(ctx, W, H, session, camera) {
     const isT = g === p.lockTarget;
     const sz = (isT ? 14 : 9) * s;
     ctx.strokeStyle = isT ? '#ffffff' : AMBER;
-    ctx.lineWidth = isT ? 2 : 1.4;
+    ctx.lineWidth = isT ? 2.4 : 1.8;
     ctx.strokeRect(pr.x - sz / 2, pr.y - sz / 2, sz, sz);
     ctx.fillStyle = AMBER;
     ctx.font = `600 ${Math.round(11.5 * s)}px Rajdhani, Inter, sans-serif`;
@@ -344,7 +348,7 @@ export function drawHud(ctx, W, H, session, camera) {
     const dist = g.pos.distanceTo(st.pos);
     ctx.strokeStyle = '#ffd66b';
     ctx.fillStyle = '#ffd66b';
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 3;
     ctx.font = `700 ${Math.round(15 * s)}px Rajdhani, Inter, sans-serif`;
     if (!pr.behind && pr.x > 30 && pr.x < W - 30 && pr.y > 30 && pr.y < H - 30) {
       const r = 20 * s;
