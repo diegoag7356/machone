@@ -206,6 +206,12 @@ export class GameAudio {
     o.stop(t + dur + 0.06);
   }
 
+  /** Golpe de viento y chorro de vapor al salir de la catapulta. */
+  whoosh() {
+    this._noise(0.95, 420, 0.6, 0.26, 'bandpass', 1500);
+    this._noise(0.6, 5200, 0.9, 0.1, 'highpass');
+  }
+
   gun() {
     this._noise(0.06, 1900, 0.8, 0.15, 'highpass');
     this._noise(0.09, 340, 1.1, 0.13, 'bandpass');
