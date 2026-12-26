@@ -61,3 +61,10 @@ Resumen breve de lo hecho en `main`. Ordenado de lo más antiguo a lo más recie
 - Visor: distancia por defecto de la cámara `len × 2,0` (antes `len × 2,7`), con tope 28–60; los 12 cazas se ven más grandes de entrada y sin recortes (`5fe4a1`).
 - Repaso en vuelo y en calidad baja: persecución y cabina sin metal negro ni quemado (en la captura de persecución, ningún píxel del caza por encima de 245 de brillo; máximo 234). Sin cambios de código.
 - Capturas nuevas en `shots/f14-*` y tira final `shots/f14-tira-12-visor.png`.
+
+## Fase 16 (26/12): Harpia más grande y con picos más altos
+- Heightmap ampliado de 257×257 a 513×513. `scripts/harpia-expand.mjs` expande el terreno original (trozos delta por filas + brotli de `data/`) y `scripts/prepare-harpia.mjs` genera `public/worlds/harpia-terrain-voronoi-513.bin` en el build; `scripts/expand-harpia.mjs` permite volcarlo también a trozos `data/harpia-terrain-voronoi-513.delta.br.partN` (3600 bytes, mismo formato). El centro 257×257 es el terreno original celda a celda; alrededor se extiende la misma tesela Voronoi (periódica, sin costura) fundida con una copia desplazada de sí misma.
+- Mundo 2× por lado (4× superficie): 200×200 unidades de heightmap × `SCALE` 8 = 1600×1600 m (antes 800×800 m). `HARPIA_SIZE` 513, `HARPIA_X0/X1/Z0/Z1` ±100, `HARPIA_URL` al `.bin` nuevo.
+- Escala vertical estirada al doble: `HARPIA_MAX_Y` 22 → 44, pico máximo 352 m (antes 176 m), con la misma forma de valles y macizos. Colores (arena, roca, nieve, verde) ajustados a la nueva altura.
+- Ajustes al mundo nuevo: `spawn` (0, 640, 380), `bounds` de sala `{ x: 900, zMin: -900, zMax: 900 }`, base del avión en el menú, circuito de carrera y anillos de «Vuelta a Harpia» (`public/circuitos/harpia-vuelta.json`: radio ×1,8, altura 600 m), radar de cabina y textos del menú.
+- Mismos triángulos y draw calls: el terreno sigue siendo una sola malla con los mismos `terrainSeg` por calidad. Pruebas nuevas del heightmap, centro conservado, costura, anillos y puertas en `tests/harpia-world.test.js`.
