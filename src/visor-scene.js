@@ -1,7 +1,7 @@
 // Escena del visor (/visor): mundo + avión + anillos, cámara de órbita y vuelo libre.
 import * as THREE from 'three';
 import { ViewRenderer } from './game/renderer.js';
-import { getWorld, qualityParams, preloadWorlds } from './world/index.js';
+import { getWorldAsync, qualityParams } from './world/index.js';
 import { buildJet } from './game/jetmodel.js';
 import { getAircraft } from './game/aircraft.js';
 import { clamp } from './core/rng.js';
@@ -68,14 +68,7 @@ export class VisorScene {
   // ---------- Mundo ----------
   async loadWorld(key) {
     if (this.world && this.worldKey === key) return;
-    if (key === 'harpia') {
-      try {
-        await preloadWorlds();
-      } catch (e) {
-        console.warn('[visor] heightmap Harpia', e);
-      }
-    }
-    const world = getWorld(key, this.q);
+    const world = await getWorldAsync(key, this.q);
     this.world = world;
     this.worldKey = key;
     this.renderer.setWorld(world, this.q);
