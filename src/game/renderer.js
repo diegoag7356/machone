@@ -51,7 +51,14 @@ const GradeShader = {
 export class ViewRenderer {
   constructor(canvas) {
     this.canvas = canvas;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false });
+    // Móvil/táctil: densidad de píxeles contenida y sin MSAA (FXAA del composer o nada) para mantener 60 fps.
+    this.isTouch = false;
+    try {
+      this.isTouch = window.matchMedia('(pointer: coarse)').matches || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+    } catch {
+      /* sin matchMedia */
+    }
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !this.isTouch, powerPreference: 'high-performance', alpha: false });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
@@ -77,13 +84,6 @@ export class ViewRenderer {
     }
     this.software = /swiftshader|llvmpipe|software|basic render/i.test(rendererName);
     this.rendererName = rendererName;
-    // Móvil/táctil: densidad de píxeles contenida para mantener 60 fps.
-    this.isTouch = false;
-    try {
-      this.isTouch = window.matchMedia('(pointer: coarse)').matches || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
-    } catch {
-      /* sin matchMedia */
-    }
   }
 
   /** Densidad de píxeles efectiva: en táctil nunca pasa de ~1.15 (0.85 en calidad baja). */
