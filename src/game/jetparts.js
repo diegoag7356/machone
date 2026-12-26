@@ -122,22 +122,33 @@ export function wearTexture() {
   g.fillRect(0, 0, 256, 256);
   let seed = 1234;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  // manchas suaves de suciedad y aceite
-  for (let i = 0; i < 50; i++) {
+  // manchas suaves de suciedad y aceite (más marcadas que antes para que se lean de lejos)
+  for (let i = 0; i < 70; i++) {
     const x = rnd() * 256;
     const y = rnd() * 256;
-    const r = 6 + rnd() * 20;
+    const r = 6 + rnd() * 22;
     const gr = g.createRadialGradient(x, y, 0, x, y, r);
-    gr.addColorStop(0, `rgba(${rnd() < 0.5 ? 70 : 40},${rnd() < 0.5 ? 66 : 44},${rnd() < 0.5 ? 58 : 46},${0.012 + rnd() * 0.022})`);
+    gr.addColorStop(0, `rgba(${rnd() < 0.5 ? 58 : 34},${rnd() < 0.5 ? 54 : 36},${rnd() < 0.5 ? 46 : 38},${0.04 + rnd() * 0.06})`);
     gr.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = gr;
     g.beginPath();
     g.arc(x, y, r, 0, 7);
     g.fill();
   }
-  // líneas de panel finas
-  g.strokeStyle = 'rgba(30,34,38,0.13)';
-  g.lineWidth = 1.1;
+  // regueros de escape (franjas suaves a lo largo, como hollín en el sentido de la marcha)
+  for (let i = 0; i < 14; i++) {
+    const x = rnd() * 256;
+    const w = 3 + rnd() * 9;
+    const gr = g.createLinearGradient(x, 0, x + w, 0);
+    gr.addColorStop(0, 'rgba(30,28,24,0)');
+    gr.addColorStop(0.5, `rgba(30,28,24,${0.05 + rnd() * 0.07})`);
+    gr.addColorStop(1, 'rgba(30,28,24,0)');
+    g.fillStyle = gr;
+    g.fillRect(x, 0, w, 256);
+  }
+  // líneas de panel y remaches
+  g.strokeStyle = 'rgba(22,26,30,0.3)';
+  g.lineWidth = 1.4;
   for (let i = 1; i < 8; i++) {
     g.beginPath();
     g.moveTo(0, i * 32 + (rnd() - 0.5) * 4);
@@ -150,6 +161,8 @@ export function wearTexture() {
     g.lineTo(i * 42 + (rnd() - 0.5) * 5, 256);
     g.stroke();
   }
+  g.fillStyle = 'rgba(20,22,26,0.32)';
+  for (let i = 0; i < 90; i++) g.fillRect(rnd() * 256, rnd() * 256, 1.3, 1.3);
   _wearTex = new THREE.CanvasTexture(c);
   _wearTex.wrapS = THREE.RepeatWrapping;
   _wearTex.wrapT = THREE.RepeatWrapping;
@@ -165,13 +178,14 @@ export function jetMaterials(v, enemy) {
   const accentColor = enemy ? 0xb8382e : v.accent;
   const wear = wearTexture();
   const mats = {
-    // PBR ligero: pintura metálica satinada que refleja el cielo (environment del mundo)
-    body: new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.72, roughness: 0.3, map: wear, envMapIntensity: 1.6, emissive: bodyColor, emissiveIntensity: 0.05 }),
-    accent: new THREE.MeshStandardMaterial({ color: accentColor, metalness: 0.5, roughness: 0.4, envMapIntensity: 1.25, emissive: accentColor, emissiveIntensity: 0.04 }),
-    trim: new THREE.MeshStandardMaterial({ color: v.trim, metalness: 0.62, roughness: 0.42, envMapIntensity: 1.25, emissive: v.trim, emissiveIntensity: 0.04 }),
+    // PBR ligero: pintura metálica satinada que refleja el cielo (environment del mundo).
+    // El mapa de desgaste hace de color y de rugosidad: las manchas y juntas cambian el brillo.
+    body: new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.84, roughness: 0.34, map: wear, roughnessMap: wear, envMapIntensity: 1.2, emissive: bodyColor, emissiveIntensity: 0.02 }),
+    accent: new THREE.MeshStandardMaterial({ color: accentColor, metalness: 0.6, roughness: 0.4, map: wear, roughnessMap: wear, envMapIntensity: 1.1, emissive: accentColor, emissiveIntensity: 0.02 }),
+    trim: new THREE.MeshStandardMaterial({ color: v.trim, metalness: 0.76, roughness: 0.42, map: wear, roughnessMap: wear, envMapIntensity: 1.1, emissive: v.trim, emissiveIntensity: 0.015 }),
     // cristal de cabina: PBR barato (sin pase de transmisión) con brillo fuerte del cielo
-    glass: new THREE.MeshPhysicalMaterial({ color: 0x16324a, metalness: 0.2, roughness: 0.03, transparent: true, opacity: 0.42, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.6, depthWrite: false, side: THREE.DoubleSide }),
-    nozzle: new THREE.MeshStandardMaterial({ color: 0x2a2e33, metalness: 0.92, roughness: 0.3, envMapIntensity: 1.4 }),
+    glass: new THREE.MeshPhysicalMaterial({ color: 0x2b4f6b, metalness: 0.25, roughness: 0.04, transparent: true, opacity: 0.34, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 3.0, depthWrite: false, side: THREE.DoubleSide }),
+    nozzle: new THREE.MeshStandardMaterial({ color: 0x24282d, metalness: 0.95, roughness: 0.28, map: wear, roughnessMap: wear, envMapIntensity: 1.5 }),
     tire: new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.9 }),
     weathered: new THREE.MeshStandardMaterial({ color: 0x343a40, roughness: 0.8, metalness: 0.35, envMapIntensity: 1.0 }),
     steel: null, // se asigna abajo (comparte material con el misil)

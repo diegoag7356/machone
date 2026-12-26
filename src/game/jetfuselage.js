@@ -77,8 +77,8 @@ export function buildFuselage(v, mats, L, W, H, group) {
   wind.renderOrder = 2;
   group.add(wind);
 
-  // marcos de la cúpula (aros) y largueros laterales
-  const frameGeo = new THREE.TorusGeometry(1, 0.032, 5, 18, Math.PI);
+  // marcos de la cúpula (aros) y largueros laterales (más gruesos para que la cabina no parezca una losa)
+  const frameGeo = new THREE.TorusGeometry(1, 0.048, 5, 18, Math.PI);
   for (const [fz, k] of [[-0.78, 0.8], [-0.18, 1.02], [0.52, 1.0]]) {
     const fr = new THREE.Mesh(frameGeo, mats.trim);
     fr.scale.set(cw * k, ch * k, 1);
@@ -86,7 +86,7 @@ export function buildFuselage(v, mats, L, W, H, group) {
     group.add(fr);
   }
   for (const sx of [-1, 1]) {
-    const rail = new THREE.Mesh(bevelBox(0.05, 0.06, cl * 1.02), mats.trim);
+    const rail = new THREE.Mesh(bevelBox(0.07, 0.08, cl * 1.02), mats.trim);
     rail.position.set(sx * cw * 0.93, cBaseY + 0.02, cz);
     group.add(rail);
   }
