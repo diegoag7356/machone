@@ -164,7 +164,8 @@ export class VisorScene {
     if (!r) return null;
     this.selectedRing = i;
     this.applyRings();
-    const dir = ringDir(r).clone();
+    const rd = ringDir(r);
+    const dir = new THREE.Vector3(rd[0], rd[1], rd[2]);
     this.fly.yaw = Math.atan2(-dir.x, -dir.z);
     this.fly.pitch = clamp(Math.asin(clamp(dir.y, -1, 1)), -1.45, 1.45);
     // Distancia proporcional al radio: el anillo se ve grande pero no se come la pantalla.
