@@ -20,8 +20,7 @@ function getCrewMats() {
       yellow: mat(0xf2c230, { roughness: 0.75, emissive: 0xf2c230, emissiveIntensity: 0.12 }),
       green: mat(0x2fbf6a, { roughness: 0.75, emissive: 0x2fbf6a, emissiveIntensity: 0.12 }),
       orange: mat(0xff7a2f, { roughness: 0.75, emissive: 0xff7a2f, emissiveIntensity: 0.12 }),
-      blue: mat(0x3b78d8, { roughness: 0.75, emissive: 0x3b78d8, emissiveIntensity: 0.12 }),
-      white: mat(0xf2f2f2, { roughness: 0.75, emissive: 0xf2f2f2, emissiveIntensity: 0.1 }),
+      white: mat(0xf2c230, { roughness: 0.75, emissive: 0xf2c230, emissiveIntensity: 0.12 }),
     },
   };
   return crewMats;
@@ -29,7 +28,7 @@ function getCrewMats() {
 
 function makeCrew(vestKey, armsUp = false) {
   const cm = getCrewMats();
-  const vestMat = cm.vests[vestKey] || cm.vests.white;
+  const vestMat = cm.vests[vestKey] || cm.vests.yellow;
   const g = new THREE.Group();
   for (const dx of [-0.13, 0.13]) {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.95, 6), cm.leg);
@@ -136,7 +135,7 @@ export function buildCarrier() {
   const lightGeo = new THREE.SphereGeometry(0.42, 8, 6);
   const redLight = new THREE.MeshBasicMaterial({ color: 0xff3b2f });
   const whiteLight = new THREE.MeshBasicMaterial({ color: 0xfff2c8 });
-  const greenLight = new THREE.MeshBasicMaterial({ color: 0x4dff8a });
+  const greenLight = whiteLight; // misma luz para blancas y verdes: se fusionan en una malla
   const lightPos = [
     [0.5, 41.2, 2, redLight],
     [4, 29, 2, whiteLight],
@@ -166,9 +165,9 @@ export function buildCarrier() {
     [-8.5, 66, 'yellow', true, 0.4],
     [-25, 52, 'green', false, 0.2],
     [-24, 38, 'orange', false, -0.4],
-    [-6, 36, 'blue', false, 0.9],
-    [6, 46, 'blue', false, -0.6],
-    [10, 12, 'white', false, 0.1],
+    [-6, 36, 'green', false, 0.9],
+    [6, 46, 'green', false, -0.6],
+    [10, 12, 'yellow', false, 0.1],
     [-34, 84, 'orange', false, 1.2],
     [18, 96, 'green', false, 0.5],
     [-12, 104, 'green', false, 0.0],
