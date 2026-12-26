@@ -65,6 +65,7 @@ export class ViewRenderer {
     this.gradePass = null;
     this.fxaaPass = null;
     this.runtimeScale = 1;
+    this.fillLight = null;
     // Detecta renderizado por software (SwiftShader, llvmpipe) para bajar la calidad automáticamente.
     let rendererName = '';
     try {
@@ -100,7 +101,9 @@ export class ViewRenderer {
     this.quality = q;
     this.runtimeScale = 1;
     this.renderer.setPixelRatio(this._basePixelRatio(q));
-    this.renderer.toneMappingExposure = world.exposure || 1;
+    // En calidad baja (sin bloom) se levanta un poco la exposición para que el metal no quede plano.
+    const flat = q.tier === 'baja' || !q.bloom;
+    this.renderer.toneMappingExposure = (world.exposure || 1) * (flat ? 1.1 : 1);
     // Tras una degradada automática hay que volver a activar sombras y bloom al empezar partida.
     this.renderer.shadowMap.enabled = !!q.shadows && world.shadows !== false;
     if (world.sun) world.sun.castShadow = !!(q.shadows && world.shadows !== false);
@@ -110,11 +113,22 @@ export class ViewRenderer {
       const env = getSkyEnv(world.sky);
       if (env) {
         world.scene.environment = env;
-        world.scene.environmentIntensity = world.night ? 0.55 : 0.85;
+        world.scene.environmentIntensity = flat ? (world.night ? 0.75 : 1.15) : world.night ? 0.55 : 0.85;
       }
     } catch {
       /* sin entorno: el juego sigue igual */
     }
+    // Luz de relleno barata (sin sombras) para que la silueta del avión se lea contra el cielo
+    // cuando no hay bloom ni sombras (calidad baja o degradada).
+    if (!this.fillLight) {
+      this.fillLight = new THREE.DirectionalLight(0xbfd8ff, 0);
+      this.fillLight.position.set(-0.4, 0.55, 0.75);
+    }
+    if (this.fillLight.parent !== world.scene) {
+      world.scene.add(this.fillLight);
+      world.scene.add(this.fillLight.target);
+    }
+    this.fillLight.intensity = flat ? 0.55 : 0;
     this._setupComposer();
   }
 
@@ -182,6 +196,7 @@ export class ViewRenderer {
       this.renderer.setPixelRatio(this._basePixelRatio(this.quality) * this.runtimeScale);
       if (this.composer) this.composer.setPixelRatio(this.renderer.getPixelRatio());
     } else if (step === 2) {
+      if (this.fillLight) this.fillLight.intensity = Math.max(this.fillLight.intensity, 0.45);
       if (this.bloomPass) this.bloomPass.enabled = false;
       if (this.world && this.world.sun) this.world.sun.castShadow = false;
       this.renderer.shadowMap.enabled = false;
