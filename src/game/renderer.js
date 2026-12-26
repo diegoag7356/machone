@@ -76,13 +76,30 @@ export class ViewRenderer {
     }
     this.software = /swiftshader|llvmpipe|software|basic render/i.test(rendererName);
     this.rendererName = rendererName;
+    // Móvil/táctil: densidad de píxeles contenida para mantener 60 fps.
+    this.isTouch = false;
+    try {
+      this.isTouch = window.matchMedia('(pointer: coarse)').matches || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+    } catch {
+      /* sin matchMedia */
+    }
+  }
+
+  /** Densidad de píxeles efectiva: en táctil nunca pasa de ~1.15 (0.85 en calidad baja). */
+  _basePixelRatio(q) {
+    const dpr = window.devicePixelRatio || 1;
+    if (this.isTouch) {
+      const cap = q.tier === 'baja' ? 0.85 : Math.min(q.pixelRatio, 1.15);
+      return Math.min(dpr, cap);
+    }
+    return Math.min(dpr, q.pixelRatio);
   }
 
   setWorld(world, q) {
     this.world = world;
     this.quality = q;
     this.runtimeScale = 1;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixelRatio));
+    this.renderer.setPixelRatio(this._basePixelRatio(q));
     this.renderer.toneMappingExposure = world.exposure || 1;
     // Tras una degradada automática hay que volver a activar sombras y bloom al empezar partida.
     this.renderer.shadowMap.enabled = !!q.shadows && world.shadows !== false;
@@ -162,14 +179,14 @@ export class ViewRenderer {
   degrade(step) {
     if (step === 1) {
       this.runtimeScale = 0.8;
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.quality.pixelRatio) * this.runtimeScale);
+      this.renderer.setPixelRatio(this._basePixelRatio(this.quality) * this.runtimeScale);
       if (this.composer) this.composer.setPixelRatio(this.renderer.getPixelRatio());
     } else if (step === 2) {
       if (this.bloomPass) this.bloomPass.enabled = false;
       if (this.world && this.world.sun) this.world.sun.castShadow = false;
       this.renderer.shadowMap.enabled = false;
       this.runtimeScale = 0.68;
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1) * this.runtimeScale);
+      this.renderer.setPixelRatio(this._basePixelRatio(this.quality) * this.runtimeScale);
       if (this.composer) this.composer.setPixelRatio(this.renderer.getPixelRatio());
     }
   }

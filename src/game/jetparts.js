@@ -166,11 +166,11 @@ export function jetMaterials(v, enemy) {
   const wear = wearTexture();
   const mats = {
     // PBR ligero: pintura metálica satinada que refleja el cielo (environment del mundo)
-    body: new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.72, roughness: 0.33, map: wear, envMapIntensity: 1.35 }),
+    body: new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.78, roughness: 0.29, map: wear, envMapIntensity: 1.5 }),
     accent: new THREE.MeshStandardMaterial({ color: accentColor, metalness: 0.5, roughness: 0.4, envMapIntensity: 1.15 }),
     trim: new THREE.MeshStandardMaterial({ color: v.trim, metalness: 0.62, roughness: 0.42, envMapIntensity: 1.15 }),
     // cristal de cabina: PBR barato (sin pase de transmisión) con brillo fuerte del cielo
-    glass: new THREE.MeshPhysicalMaterial({ color: 0x11283a, metalness: 0.25, roughness: 0.04, transparent: true, opacity: 0.58, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 2.3, depthWrite: false, side: THREE.DoubleSide }),
+    glass: new THREE.MeshPhysicalMaterial({ color: 0x16324a, metalness: 0.2, roughness: 0.03, transparent: true, opacity: 0.42, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.6, depthWrite: false, side: THREE.DoubleSide }),
     nozzle: new THREE.MeshStandardMaterial({ color: 0x2a2e33, metalness: 0.92, roughness: 0.3, envMapIntensity: 1.4 }),
     tire: new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.9 }),
     weathered: new THREE.MeshStandardMaterial({ color: 0x343a40, roughness: 0.8, metalness: 0.35, envMapIntensity: 1.0 }),
