@@ -67,6 +67,17 @@ const TEMPLATE = `
         <button id="v-del-ring" class="v-btn">QUITAR ÚLTIMO</button>
         <button id="v-clear-rings" class="v-btn danger">BORRAR TODOS</button>
       </div>
+      <div class="v-ring-edit">
+        <p class="v-hint">Toca un anillo de la lista para ir a él, recolocarlo en la mira o cambiar su radio.</p>
+        <div class="v-row">
+          <label class="v-radio">Radio del anillo <input id="v-ring-radio" type="range" min="8" max="60" step="1" value="28" disabled /><output id="v-ring-radio-o">—</output></label>
+        </div>
+        <div class="v-ring-btns">
+          <button id="v-focus-ring" class="v-btn" disabled>IR AL ANILLO</button>
+          <button id="v-relocate-ring" class="v-btn" disabled>RECOLOCAR EN LA MIRA</button>
+          <button id="v-deselect-ring" class="v-btn" disabled>QUITAR SELECCIÓN</button>
+        </div>
+      </div>
       <ol id="v-ring-list" class="v-ring-list"></ol>
     </div>
     <div class="v-json-head">
@@ -115,6 +126,7 @@ export async function initVisor() {
     adjust: { escala: 1, altura: 0, orientacion: { pitch: 0, yaw: 0, roll: 0 } },
     vuelo: {},
     radio: DEFAULT_RING_RADIUS,
+    selectedRing: -1,
   };
   $('v-plane').value = state.planeId;
   $('v-world').value = state.worldKey;
@@ -166,15 +178,63 @@ export async function initVisor() {
     $('v-summary').textContent = visorSummary(data);
   }
 
+  function setMode(mode) {
+    state.mode = mode === 'world' ? 'world' : 'plane';
+    document.querySelectorAll('.v-tab').forEach((t) => t.classList.toggle('active', t.dataset.mode === state.mode));
+    $('v-plane-panel').classList.toggle('hidden', state.mode !== 'plane');
+    $('v-world-panel').classList.toggle('hidden', state.mode !== 'world');
+    scene.setMode(state.mode);
+  }
+
+  function selectRing(i, focus = false) {
+    if (!Number.isInteger(i) || i < 0 || i >= scene.rings.length) {
+      state.selectedRing = -1;
+      scene.selectRing(-1);
+    } else {
+      state.selectedRing = i;
+      scene.selectRing(i);
+      if (focus) {
+        if (state.mode !== 'world') setMode('world');
+        scene.focusRing(i);
+      }
+    }
+    refreshRingSelection();
+  }
+
+  function refreshRingSelection() {
+    const i = state.selectedRing;
+    const has = i >= 0 && i < scene.rings.length;
+    const r = has ? scene.rings[i] : null;
+    const slider = $('v-ring-radio');
+    slider.disabled = !has;
+    $('v-focus-ring').disabled = !has;
+    $('v-relocate-ring').disabled = !has;
+    $('v-deselect-ring').disabled = !has;
+    if (has) {
+      slider.value = String(Math.round(r.radio));
+      $('v-ring-radio-o').textContent = `${Math.round(r.radio)} m`;
+    } else {
+      $('v-ring-radio-o').textContent = '—';
+    }
+    document.querySelectorAll('#v-ring-list .v-ring-row').forEach((el) => el.classList.toggle('selected', Number(el.dataset.i) === i));
+  }
+
   function refreshRingList() {
     const list = $('v-ring-list');
     list.innerHTML = '';
     scene.rings.forEach((r, i) => {
       const li = document.createElement('li');
       const p = r.pos.map((v) => Math.round(v));
-      li.innerHTML = `<b>${i + 1}</b><span>x ${p[0]} · y ${p[1]} · z ${p[2]}</span><em>radio ${Math.round(r.radio)} m</em>`;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'v-ring-row' + (i === state.selectedRing ? ' selected' : '');
+      b.dataset.i = String(i);
+      b.innerHTML = `<b>${i + 1}</b><span>x ${p[0]} · y ${p[1]} · z ${p[2]}</span><em>radio ${Math.round(r.radio)} m</em>`;
+      b.addEventListener('click', () => selectRing(i, true));
+      li.appendChild(b);
       list.appendChild(li);
     });
+    refreshRingSelection();
   }
 
   function syncAdjust() {
@@ -188,19 +248,14 @@ export async function initVisor() {
   }
 
   function refreshAll() {
+    if (state.selectedRing >= scene.rings.length) state.selectedRing = -1;
     refreshRingList();
     refreshJson();
   }
 
   // ---------- Controles del panel ----------
   document.querySelectorAll('.v-tab').forEach((tab) => {
-    tab.addEventListener('click', () => {
-      state.mode = tab.dataset.mode === 'world' ? 'world' : 'plane';
-      document.querySelectorAll('.v-tab').forEach((t) => t.classList.toggle('active', t === tab));
-      $('v-plane-panel').classList.toggle('hidden', state.mode !== 'plane');
-      $('v-world-panel').classList.toggle('hidden', state.mode !== 'world');
-      scene.setMode(state.mode);
-    });
+    tab.addEventListener('click', () => setMode(tab.dataset.mode));
   });
 
   $('v-auto').addEventListener('click', () => {
@@ -225,6 +280,7 @@ export async function initVisor() {
     try {
       await scene.loadWorld(key);
       state.worldKey = key;
+      state.selectedRing = -1;
     } catch (err) {
       console.error('[visor] mundo', err);
       $('v-summary').textContent = `No se pudo cargar ${key}`;
@@ -275,6 +331,7 @@ export async function initVisor() {
 
   $('v-add-ring').addEventListener('click', () => {
     scene.placeRing(state.radio);
+    state.selectedRing = scene.selectedRing;
     refreshAll();
   });
   $('v-del-ring').addEventListener('click', () => {
@@ -283,6 +340,19 @@ export async function initVisor() {
   });
   $('v-clear-rings').addEventListener('click', () => {
     scene.clearRings();
+    state.selectedRing = -1;
+    refreshAll();
+  });
+  $('v-focus-ring').addEventListener('click', () => selectRing(state.selectedRing, true));
+  $('v-deselect-ring').addEventListener('click', () => selectRing(-1));
+  $('v-relocate-ring').addEventListener('click', () => {
+    if (state.selectedRing < 0) return;
+    scene.relocateRing(state.selectedRing);
+    refreshAll();
+  });
+  $('v-ring-radio').addEventListener('input', (e) => {
+    if (state.selectedRing < 0) return;
+    scene.setRingRadio(state.selectedRing, Number(e.target.value));
     refreshAll();
   });
 
@@ -343,5 +413,5 @@ export async function initVisor() {
     scene.render(dt);
   }
   requestAnimationFrame(frame);
-  window.__visor = { scene, state, exportObject, currentJson };
+  window.__visor = { scene, state, exportObject, currentJson, selectRing, setMode };
 }
