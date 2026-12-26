@@ -71,8 +71,10 @@ export class Input {
       e.preventDefault();
     };
     this._onMouseUp = (e) => {
-      if (e.button === 0) this.mouseFire = false;
-      if (e.button === 0) this.dragging = false;
+      if (e.button === 0) {
+        this.mouseFire = false;
+        this.dragging = false;
+      }
     };
     this._onContext = (e) => e.preventDefault();
     this._onLockChange = () => {
@@ -167,7 +169,7 @@ export class Input {
     if (k.has('ControlLeft') || k.has('ControlRight') || k.has('KeyT')) throttle -= 1;
     const afterburner = k.has('Space') || this.touchAb;
     const brake = k.has('KeyB');
-    const firing = k.has('mouseFire') || k.has('KeyJ') || this.touchFire;
+    const firing = this.mouseFire || k.has('KeyJ') || this.touchFire;
     return {
       pitch: clamp(pitch, -1, 1),
       roll: clamp(roll, -1, 1),
