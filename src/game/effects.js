@@ -71,7 +71,7 @@ export class Effects {
 
   spawn({ pos, vel = [0, 0, 0], life = 0.6, size0 = 6, size1 = 16, color = 0xffffff, opacity = 1, additive = true, tex = 'glow', drag = 0, gravity = 0, fadePow = 1, rot = null, grow = 0.5, spin = 0 }) {
     // Presupuesto de partículas en calidad baja: los mismos efectos con menos sprites vivos (menos draw calls).
-    if (this.lowFx && this.active.length >= 18) return null;
+    if (this.lowFx && this.active.length >= 8) return null;
     const s = this._acquire(additive);
     const m = s.material;
     m.map = tex === 'cloud' ? cloudTexture(0) : tex === 'cloud1' ? cloudTexture(1) : tex === 'cloud2' ? cloudTexture(2) : tex === 'ring' ? ringTexture() : glowTexture();
