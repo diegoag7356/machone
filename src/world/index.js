@@ -1,6 +1,7 @@
 // Fábrica de escenarios con caché y parámetros de calidad.
 // Fase 7: solo Japon viaja en el paquete inicial; el resto de escenarios se descargan al pedirlos.
 import { createJapan } from './japan.js';
+import { tuneWorldLook } from './look.js';
 
 export const WORLD_META = {
   japon: { name: 'Japón', subtitle: 'Monte Fuji · Tokio', desc: 'Atardecer sobre la bahía, Tokio y el Fuji.' },
@@ -48,6 +49,7 @@ export function getWorld(key, q) {
   if (cache.has(cacheKey)) return cache.get(cacheKey);
   if (!creators.has(m)) throw new Error(`mundo no cargado: ${m}`);
   const world = creators.get(m)(q);
+  tuneWorldLook(world, q);
   cache.set(cacheKey, world);
   return world;
 }
