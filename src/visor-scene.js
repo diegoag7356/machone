@@ -95,7 +95,7 @@ export class VisorScene {
     this.planeDef = def;
     this.plane = buildJet(def, { enemy: false, roundel: def.visual.roundel === 'none' ? 'mx' : null });
     this.plane.setAB(0.1);
-    this.orbit.dist = clamp(def.visual.len * 2.7, 36, 95);
+    this.orbit.dist = clamp(def.visual.len * 2.0, 28, 60);
     if (this.world) this.world.scene.add(this.plane.group);
     this.applyPlane();
   }
