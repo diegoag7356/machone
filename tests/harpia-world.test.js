@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import {
   createHarpia,
   HARPIA_SIZE,
@@ -13,12 +14,35 @@ import {
 } from '../src/world/harpia.js';
 import { qualityParams } from '../src/world/index.js';
 import { buildCourse, liftGates } from '../src/game/course.js';
-import { loadExpandedHarpia } from '../scripts/harpia-expand.mjs';
+import { loadExpandedHarpia, unpackDeltaBrotli, readPacked } from '../scripts/harpia-expand.mjs';
 
 function fakeBytes(fill) {
   const N = HARPIA_SIZE;
   const bytes = new Uint8Array(N * N);
   for (let i = 0; i < bytes.length; i++) bytes[i] = typeof fill === 'function' ? fill(i % N, Math.floor(i / N)) : fill;
+  return bytes;
+}
+
+function readPacked(base) {
+  const dir = path.dirname(base);
+  const name = path.basename(base);
+  const parts = fs.readdirSync(dir)
+    .filter((f) => f.startsWith(name + '.part'))
+    .sort((a, b) => Number(a.split('.part').pop()) - Number(b.split('.part').pop()));
+  return Buffer.concat(parts.map((f) => fs.readFileSync(path.join(dir, f))));
+}
+
+function unpack(packed, n) {
+  const delta = zlib.brotliDecompressSync(packed);
+  const bytes = new Uint8Array(n * n);
+  for (let r = 0; r < n; r++) {
+    let prev = 0;
+    for (let c = 0; c < n; c++) {
+      const v = (delta[r * n + c] + prev) & 255;
+      bytes[r * n + c] = v;
+      prev = v;
+    }
+  }
   return bytes;
 }
 
@@ -28,34 +52,8 @@ function realBytes() {
 
 function oldBytes() {
   const dataDir = path.resolve(process.cwd(), 'data');
-  const packed = fs.readFileSync(path.join(dataDir, 'harpia-terrain-voronoi-257.delta.br.part1'));
-  const parts = fs.readdirSync(dataDir)
-    .filter((f) => f.startsWith('harpia-terrain-voronoi-257.delta.br.part'))
-    .sort((a, b) => Number(a.split('.part').pop()) - Number(b.split('.part').pop()));
-  const all = Buffer.concat(parts.map((f) => fs.readFileSync(path.join(dataDir, f))));
-  if (!packed) throw new Error('sin datos originales');
-  // mismo decodificador que scripts/harpia-expand.mjs
-  const { unpackDeltaBrotli } = requireExpand();
-  return unpackDeltaBrotli(all, 257);
-}
-
-let _expand = null;
-function requireExpand() {
-  if (!_expand) _expand = { unpackDeltaBrotli: (packed, n) => {
-    const zlib = globalThis.__zlib;
-    const delta = zlib.brotliDecompressSync(packed);
-    const bytes = new Uint8Array(n * n);
-    for (let r = 0; r < n; r++) {
-      let prev = 0;
-      for (let c = 0; c < n; c++) {
-        const v = (delta[r * n + c] + prev) & 255;
-        bytes[r * n + c] = v;
-        prev = v;
-      }
-    }
-    return bytes;
-  } };
-  return _expand;
+  const packed = readPacked(path.join(dataDir, 'harpia-terrain-voronoi-257.delta.br'));
+  return unpack(packed, 257);
 }
 
 describe('mundo Harpia: interfaz común de escenario', () => {
