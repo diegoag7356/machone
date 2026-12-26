@@ -1,43 +1,27 @@
-// Genera public/worlds/harpia-terrain-voronoi-257.bin a partir del terreno
-// comprimido que vive en data/ (trozos .part1..N, brotli de un delta por filas).
-// El .bin son 257*257 bytes: una altura 0..255 por celda, fila a fila.
+// Genera public/worlds/harpia-terrain-voronoi-513.bin (delta por filas + brotli
+// en trozos en data/harpia-terrain-voronoi-257.delta.br.partN, el terreno
+// original 257x257). El .bin son 513*513 bytes: una altura 0..255 por celda,
+// fila a fila. El centro 257*257 es el original; el resto es la ampliacion
+// (scripts/harpia-expand.mjs). Si existe data/harpia-terrain-voronoi-513.delta.br
+// (.partN) se usa tal cual; si no, se expande el original en el momento.
 import fs from 'node:fs';
 import path from 'node:path';
-import zlib from 'node:zlib';
+import { HARPIA_N, loadExpandedHarpia, readPacked, unpackDeltaBrotli } from './harpia-expand.mjs';
 
-const N = 257;
-const BASE = path.resolve('data/harpia-terrain-voronoi-257.delta.br');
 const OUT_DIR = path.resolve('public/worlds');
-const OUT = path.join(OUT_DIR, 'harpia-terrain-voronoi-257.bin');
+const OUT = path.join(OUT_DIR, 'harpia-terrain-voronoi-513.bin');
+const EXPANDED = path.resolve('data/harpia-terrain-voronoi-513.delta.br');
 
-function readPacked() {
-  if (fs.existsSync(BASE)) return fs.readFileSync(BASE);
-  const dir = path.dirname(BASE);
-  const name = path.basename(BASE);
-  const parts = fs.readdirSync(dir)
-    .filter((f) => f.startsWith(name + '.part'))
-    .sort((a, b) => Number(a.split('.part').pop()) - Number(b.split('.part').pop()));
-  if (!parts.length) return null;
-  return Buffer.concat(parts.map((f) => fs.readFileSync(path.join(dir, f))));
-}
-
-const packed = readPacked();
-if (!packed) {
-  console.warn('[harpia] no hay terreno comprimido en data/, se omite');
-  process.exit(0);
-}
-
-const delta = zlib.brotliDecompressSync(packed);
-if (delta.length !== N * N) throw new Error('delta inesperado ' + delta.length);
-
-const bytes = Buffer.alloc(delta.length);
-for (let r = 0; r < N; r++) {
-  let prev = 0;
-  for (let c = 0; c < N; c++) {
-    const i = r * N + c;
-    const v = (delta[i] + prev) & 255;
-    bytes[i] = v;
-    prev = v;
+let bytes;
+const packed = readPacked(EXPANDED);
+if (packed) {
+  bytes = unpackDeltaBrotli(packed, HARPIA_N);
+} else {
+  try {
+    bytes = loadExpandedHarpia();
+  } catch (e) {
+    console.warn('[harpia] no hay terreno en data/, se omite:', e.message);
+    process.exit(0);
   }
 }
 
