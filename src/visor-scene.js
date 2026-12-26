@@ -5,6 +5,7 @@ import { getWorld, qualityParams, preloadWorlds } from './world/index.js';
 import { buildJet } from './game/jetmodel.js';
 import { getAircraft } from './game/aircraft.js';
 import { clamp } from './core/rng.js';
+import { ringDir } from './game/visor-format.js';
 
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
@@ -51,6 +52,7 @@ export class VisorScene {
     this.planeId = null;
     this.ringGroup = null;
     this.rings = [];
+    this.selectedRing = -1;
     this.basePos = new THREE.Vector3(0, 1000, 0);
     this.baseYaw = 0;
     this.adjust = { escala: 1, altura: 0, orientacion: { pitch: 0, yaw: 0, roll: 0 } };
@@ -82,6 +84,7 @@ export class VisorScene {
     this.basePos.set(sp.x, sp.y, sp.z);
     this.baseYaw = sp.yaw || 0;
     this.rings = [];
+    this.selectedRing = -1;
     this.ringGroup = new THREE.Group();
     this.ringGroup.name = 'visor-rings';
     world.scene.add(this.ringGroup);
@@ -133,12 +136,68 @@ export class VisorScene {
 
   removeLastRing() {
     this.rings.pop();
+    if (this.selectedRing >= this.rings.length) this.selectedRing = -1;
     this.applyRings();
   }
 
   clearRings() {
     this.rings.length = 0;
+    this.selectedRing = -1;
     this.applyRings();
+  }
+
+  /** Selecciona un anillo (-1 para quitar la selección). */
+  selectRing(i) {
+    if (!Number.isInteger(i) || i < 0 || i >= this.rings.length) {
+      this.selectedRing = -1;
+      this.applyRings();
+      return null;
+    }
+    this.selectedRing = i;
+    this.applyRings();
+    return this.rings[i];
+  }
+
+  /** Lleva la cámara de vuelo justo detrás del anillo, mirando a través de él. */
+  focusRing(i) {
+    const r = this.rings[i];
+    if (!r) return null;
+    this.selectedRing = i;
+    this.applyRings();
+    const dir = ringDir(r).clone();
+    this.fly.yaw = Math.atan2(-dir.x, -dir.z);
+    this.fly.pitch = clamp(Math.asin(clamp(dir.y, -1, 1)), -1.45, 1.45);
+    this.fly.pos.fromArray(r.pos).addScaledVector(dir, -Math.min(150, Math.max(65, r.radio * 2.4)));
+    this.fly.pos.y += 5;
+    this.clampFly();
+    return r;
+  }
+
+  /** Mueve el anillo seleccionado al punto de la mira (al que apunta la cámara). */
+  relocateRing(i) {
+    const r = this.rings[i];
+    if (!r || !this.world) return null;
+    const { hit, dir } = this.aimPoint(r.radio);
+    const q = new THREE.Quaternion().setFromUnitVectors(Z_AXIS, dir);
+    r.pos = [hit.x, hit.y, hit.z];
+    r.rot = [q.x, q.y, q.z, q.w];
+    this.applyRings();
+    return r;
+  }
+
+  /** Cambia el radio del anillo seleccionado manteniéndolo por encima del terreno. */
+  setRingRadio(i, radio) {
+    const r = this.rings[i];
+    if (!r) return null;
+    const rad = clamp(Number(radio) || 28, 8, 60);
+    r.radio = rad;
+    if (this.world) {
+      const gy = this.world.groundY(r.pos[0], r.pos[2]);
+      const minY = gy + Math.max(40, rad + 20);
+      if (r.pos[1] < minY) r.pos[1] = minY;
+    }
+    this.applyRings();
+    return r;
   }
 
   applyRings() {
@@ -154,10 +213,11 @@ export class VisorScene {
       });
     }
     this.rings.forEach((r, i) => {
+      const sel = i === this.selectedRing;
       const g = new THREE.Group();
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(r.radio, 1.7, 8, 36), new THREE.MeshBasicMaterial({ color: 0xff6a2a }));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r.radio, sel ? 2.2 : 1.7, 8, 36), new THREE.MeshBasicMaterial({ color: sel ? 0x4ad8ff : 0xff6a2a }));
       g.add(ring);
-      const inner = new THREE.Mesh(new THREE.TorusGeometry(r.radio * 0.8, 0.45, 6, 28), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
+      const inner = new THREE.Mesh(new THREE.TorusGeometry(r.radio * 0.8, 0.45, 6, 28), new THREE.MeshBasicMaterial({ color: sel ? 0xd9f6ff : 0xffd9a0 }));
       g.add(inner);
       const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: ringLabelTexture(i + 1), transparent: true, depthWrite: false }));
       label.scale.set(26, 26, 1);
@@ -169,9 +229,8 @@ export class VisorScene {
     });
   }
 
-  /** Coloca un anillo en el primer punto del terreno al que mira la cámara, mirando hacia delante. */
-  placeRing(radio) {
-    if (!this.world) return null;
+  /** Punto del terreno (o del aire) al que apunta la cámara, con holgura para el radio dado. */
+  aimPoint(radio) {
     const dir = _v1.set(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize().clone();
     const origin = this.camera.position;
     const clearance = Math.max(40, radio + 20);
@@ -189,8 +248,18 @@ export class VisorScene {
       t += t < 150 ? 6 : t < 1200 ? 30 : 120;
     }
     if (!hit) hit = origin.clone().addScaledVector(dir, 650);
+    return { hit, dir };
+  }
+
+  /** Coloca un anillo en el primer punto del terreno al que mira la cámara, mirando hacia delante. */
+  placeRing(radio) {
+    if (!this.world) return null;
+    const { hit, dir } = this.aimPoint(radio);
     const q = new THREE.Quaternion().setFromUnitVectors(Z_AXIS, dir);
     this.addRing(hit, q, radio);
+    // el anillo recién colocado queda seleccionado para retocarlo
+    this.selectedRing = this.rings.length - 1;
+    this.applyRings();
     return hit;
   }
 
