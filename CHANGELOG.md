@@ -50,3 +50,9 @@ Resumen breve de lo hecho en `main`. Ordenado de lo más antiguo a lo más recie
 ## Fase 12 (26/12, cierre): repaso y changelog
 - Comprobaciones finales en navegador (disparo con ratón y táctil, auto-degrade, regresiones, visor) y este `CHANGELOG.md`.
 - Verificado en `109baa0`: `npm test` 60/60, `npm run build` correcto, deploy de producción listo.
+
+## Fase 13 (cierre): revisión visual de los 12 cazas
+- Materiales de los cazas: plano metálico con reflejo del entorno y mapa de desgaste también de rugosidad (manchas, regueros, juntas de panel y remaches) en cuerpo, acento, trim y toberas (`25433e9`).
+- Cabina: marcos de la cúpula y largueros más gruesos y cristal más claro (`25433e9`).
+- Silueta afinada en los tres peores (F-22 `fantasma`, Su-57 `espectro`, J-20 `arpia`): colores con más contraste, morro con caída, doble deriva más alta y girada, canards más grandes en el J-20 (`25433e9`).
+- Capturas antes/después de los tres y tiras de los 12 en `shots/f13-*`.
