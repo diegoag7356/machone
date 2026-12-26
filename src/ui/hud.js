@@ -95,7 +95,7 @@ export function drawHud(ctx, W, H, session, camera) {
     ctx.arc(cx, cy, 2.6 * s, 0, Math.PI * 2);
     ctx.fillStyle = GREEN;
     ctx.fill();
-    // cintas de velocidad / altitud / rumbo
+    // cintas de velocidad / altitud
     ctx.font = `700 ${Math.round(30 * s)}px Rajdhani, Inter, sans-serif`;
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#eafff2';
@@ -109,10 +109,20 @@ export function drawHud(ctx, W, H, session, camera) {
     ctx.fillText('NUDOS', cx - 150 * s, cy + 12 * s);
     ctx.textAlign = 'left';
     ctx.fillText('METROS', cx + 150 * s, cy + 12 * s);
+    // RUMBO en una pastilla arriba al centro: ya no choca con el marcador de objetivo ni con la mira.
+    const rt = `RUMBO ${String(hdg).padStart(3, '0')}°`;
+    ctx.font = `700 ${Math.round(13 * s)}px Rajdhani, Inter, sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(157,255,200,0.95)';
-    ctx.font = `700 ${Math.round(14 * s)}px Rajdhani, Inter, sans-serif`;
-    ctx.fillText(`RUMBO ${String(hdg).padStart(3, '0')}°`, cx, cy - 92 * s);
+    const rw = Math.max(92 * s, ctx.measureText(rt).width + 24 * s);
+    const ryb = 10 * s;
+    ctx.fillStyle = 'rgba(5,20,30,0.66)';
+    ctxRoundRect(ctx, W / 2 - rw / 2, ryb, rw, 24 * s, 7 * s);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(109,255,166,0.4)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(157,255,200,0.98)';
+    ctx.fillText(rt, W / 2, ryb + 12.5 * s);
   }
 
   // ---------- Arriba izquierda: misión ----------
@@ -404,7 +414,8 @@ export function drawHud(ctx, W, H, session, camera) {
   }
 
   // ---------- Fijado / pérdida ----------
-  const lockY = cockpitOn ? H * 0.7 : H - 86 * s;
+  // En táctil (persecución) el aviso de fijado sube para no quedar bajo los botones.
+  const lockY = cockpitOn ? H * 0.7 : touch ? H - 138 * s : H - 86 * s;
   if (p.alive && !session.isRace) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
