@@ -4,7 +4,7 @@ import { Session } from './game/session.js';
 import { Showcase } from './game/showcase.js';
 import { Input } from './core/input.js';
 import { GameAudio } from './audio/audio.js';
-import { getWorld, qualityParams, WORLD_META, preloadWorlds, getHarpiaBytes } from './world/index.js';
+import { getWorld, getWorldAsync, qualityParams, WORLD_META, getHarpiaBytes } from './world/index.js';
 import { AIRCRAFT, getAircraft, nextAircraftId } from './game/aircraft.js';
 import { CAMPAIGN, missionConfig, quickConfig, raceConfig, TRACKS, QUICK_MAPS, SKILLS, TYPE_LABEL } from './game/missions.js';
 import { parseVisorCircuit, customRaceConfig } from './game/visor-circuit.js';
@@ -23,7 +23,7 @@ const $ = (id) => document.getElementById(id);
 const TIPS = [
   'El postquemador gasta más combustible cuanto más aguantas… pero corre que da gusto.',
   'Si suena el fijado, el misil va solo. Tú solo pulsa MISIL.',
-  'Las bengalas engañan a los misiles enemigos. Suéltal​as cuando oigas el aviso.',
+  'Las bengalas engañan a los misiles enemigos. Suéltalas cuando oigas el aviso.',
   'En el cañón, las puertas están a ras del río. No mires las paredes.',
   'Nueva York de noche es más bonita desde arriba… y más peligrosa de noche.',
   'Cuando pierdas velocidad, el morro se cae. Baja el morro y acelera para salir de la pérdida.',
@@ -151,9 +151,15 @@ function needsHarpia(mapKey) {
 }
 async function readyWorld(mapKey) {
   if (needsHarpia(mapKey)) {
-    try { await preloadWorlds(); } catch { /* sin heightmap: terreno plano */ }
-  try { app.harpiaBytes = getHarpiaBytes(); } catch { /* sin heightmap */ }
-}
+    try {
+      await getWorldAsync('harpia', qualityParams(activeTier()));
+      app.harpiaBytes = getHarpiaBytes();
+    } catch { /* sin heightmap: terreno plano */ }
+  }
+  // Descarga el escenario pedido (Japon ya va en el paquete inicial) antes de montar la partida.
+  try {
+    await getWorldAsync(mapKey, qualityParams(activeTier()));
+  } catch { /* se usará el que haya en caché */ }
 }
 
 function stopShowcase() {
@@ -248,7 +254,7 @@ function renderQuick() {
   $('quick-plane-name').textContent = plane.name;
   $('quick-plane-role').textContent = plane.role;
   const sk = SKILLS.find((s) => s.v === u.skill);
-  $('quick-info').innerHTML = `<b>${escapeHtml(WORLD_META[u.map].name)}</b> · ${u.enemies} rivales · dificultad ${sk.l.toLowerCase()} · tu caza: ${escapeHtml(plane.name)}.<br>Meta: 8 derribos o el que más tenga en 5 minutos.`;
+  $('quick-info').innerHTML = `<b>${escapeHtml(WORLD_META[u.map].name)}</b> · ${u.enemies} rivales · dificultad ${sk.l.toL​owerCase()} · tu caza: ${escapeHtml(plane.name)}.<br>Meta: 8 derribos o el que más tenga en 5 minutos.`;
 }
 
 // ---------- Carreras ----------
@@ -264,7 +270,7 @@ function renderRaces() {
   $('race-plane-role').textContent = plane.role;
   const sk = SKILLS.find((s) => s.v === u.skill);
   const rec = getSettings().records[track.id];
-  $('race-info').innerHTML = `<b>${escapeHtml(track.name)}</b> · ${track.gates} puertas · ${u.racers} rivales · dificultad ${sk.l.toLowerCase()}.<br>Tu mejor tiempo: <b>${rec ? formatTime(rec) : '—'}</b>. Salida en el aire, sin catapulta.`;
+  $('race-info').innerHTML = `<b>${escapeHtml(track.name)}</b> · ${track.gates} puertas · ${u.racers} rivales · dificultad ${sk.l.toL​owerCase()}.<br>Tu mejor tiempo: <b>${rec ? formatTime(rec) : '—'}</b>. Salida en el aire, sin catapulta.`;
   renderCustomCircuits();
 }
 
@@ -455,16 +461,26 @@ function syncFpsHud() {
 function applyQualityLive() {
   const s = app.session;
   if (!s || !app.config) return false;
-  const q = qualityParams(activeTier());
-  const world = getWorld(s.world.key, q);
-  s.setWorld(world);
-  app.renderer.setWorld(world, q);
-  app.renderer.setSize(window.innerWidth, window.innerHeight);
-  app.fps.degrade = 0;
-  app.fps.acc = 0;
-  app.fps.n = 0;
-  app.fps.t = 0;
-  s.notice(`CALIDAD: ${activeTier().toUpperCase()}`, 1.8);
+  const tier = activeTier();
+  const q = qualityParams(tier);
+  const apply = (world) => {
+    if (app.session !== s) return;
+    s.setWorld(world);
+    if (s.effects) s.effects.lowFx = tier === 'baja';
+    app.renderer.setWorld(world, q);
+    app.renderer.setSize(window.innerWidth, window.innerHeight);
+    app.fps.degrade = 0;
+    app.fps.acc = 0;
+    app.fps.n = 0;
+    app.fps.t = 0;
+    s.notice(`CALIDAD: ${tier.toUpperCase()}`, 1.8);
+  };
+  try {
+    apply(getWorld(s.world.key, q));
+  } catch {
+    // Escenario aún no descargado en esta calidad: se pide y se aplica al llegar.
+    getWorldAsync(s.world.key, q).then(apply).catch(() => {});
+  }
   return true;
 }
 
@@ -1079,7 +1095,6 @@ export async function init() {
   $('load-tip').textContent = 'Preparando la cubierta del portaviones…';
   setLoading(42, 'Preparando la cubierta del portaviones…');
   await nextFrame();
-  try { await preloadWorlds(); } catch { /* sin heightmap: terreno plano */ }
   // Escena de fondo del menú
   try {
     ensureShowcase('japon', getSettings().plane);
