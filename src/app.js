@@ -23,7 +23,7 @@ const $ = (id) => document.getElementById(id);
 const TIPS = [
   'El postquemador gasta más combustible cuanto más aguantas… pero corre que da gusto.',
   'Si suena el fijado, el misil va solo. Tú solo pulsa MISIL.',
-  'Las bengalas engañan a los misiles enemigos. Suéltalas cuando oigas el aviso.',
+  'Las bengalas engañan a misiles enemigos. Suéltalas cuando oigas el aviso.',
   'En el cañón, las puertas están a ras del río. No mires las paredes.',
   'Nueva York de noche es más bonita desde arriba… y más peligrosa de noche.',
   'Cuando pierdas velocidad, el morro se cae. Baja el morro y acelera para salir de la pérdida.',
@@ -48,7 +48,7 @@ const app = {
   lastResults: null,
   hudCtx: null,
   autoTier: 'alta',
-  fps: { acc: 0, n: 0, t: 0, degrade: 0, dispT: 0, dispN: 0, inst: 0 },
+  fps: { acc: 0, n: 0, t: 0, degrade: 0, cool: 0, dispT: 0, dispN: 0, inst: 0 },
   builtinCircuits: [],
   builtinLoaded: false,
   ui: {
@@ -391,6 +391,7 @@ function renderOptions() {
   ], s.quality, (v) => {
     setSettings({ quality: v });
     app.fps.degrade = 0;
+    app.fps.cool = 0;
     renderOptions();
     if (app.session && app.config) applyQualityLive();
     else if (app.screen !== 'play') ensureShowcase(mapKeyForScreen(app.screen), planeForScreen(app.screen));
@@ -470,6 +471,7 @@ function applyQualityLive() {
     app.renderer.setWorld(world, q);
     app.renderer.setSize(window.innerWidth, window.innerHeight);
     app.fps.degrade = 0;
+    app.fps.cool = 0;
     app.fps.acc = 0;
     app.fps.n = 0;
     app.fps.t = 0;
@@ -615,7 +617,8 @@ function handleLocalFinish(payload) {
     kicker = 'CARRERA TERMINADA';
     title = win ? '¡VICTORIA!' : `${payload.position}º PUESTO`;
     sub = `${meta.mission ? meta.mission.name : cfg.missionName.replace(/^(Carrera|Circuito) · /, '')}${payload.penalty ? ` · penalización +${payload.penalty.toFixed(0)} s` : ''}.`;
-    stats.push({ label: 'Tiempo', value: formatTime(payload.time) }, { label: 'Posición', value: `${payload.position}º` }, { label: 'Caídas', value: p.deaths }, { label: 'Caza', value: p.jetDef.name });
+    const raceScore = Math.max(0, Math.round(1000 - payload.time * 4 - p.deaths * 60));
+    stats.push({ label: 'Tiempo', value: formatTime(payload.time) }, { label: 'Posición', value: `${payload.position}º` }, { label: 'Derribos', value: p.kills }, { label: 'Caídas', value: p.deaths }, { label: 'Puntos', value: raceScore }, { label: 'Caza', value: p.jetDef.name });
     const rows = [{ name: 'TÚ', finished: true, time: payload.time, me: true }];
     for (const b of s.bots) if (b.team === 'racer') rows.push({ name: b.name, finished: b.finished, time: b.finishTime, me: false });
     rows.sort((a, b) => {
@@ -643,7 +646,8 @@ function handleLocalFinish(payload) {
           : 'Siguiente misión desbloqueada. El cielo es tuyo, piloto.'
         : 'Buen vuelo. ¿Otra ronda?'
       : 'Se acabó el tiempo. Prueba otra vez, que ya casi lo tienes.';
-    stats.push({ label: 'Derribos', value: p.kills }, { label: 'Muertes', value: p.deaths }, { label: 'Tiempo', value: formatTime(payload.time) }, { label: 'Caza', value: p.jetDef.name });
+    const duelScore = Math.max(0, p.kills * 100 + Math.round(Math.max(0, 180 - payload.time) * 2) - p.deaths * 25);
+    stats.push({ label: 'Derribos', value: p.kills }, { label: 'Muertes', value: p.deaths }, { label: 'Tiempo', value: formatTime(payload.time) }, { label: 'Puntos', value: duelScore }, { label: 'Caza', value: p.jetDef.name });
     if (meta.kind === 'campaign') {
       if (win) {
         completeMission(meta.mission.id, p.kills);
@@ -788,6 +792,13 @@ function checkFps(dt) {
   if (s.quality !== 'auto') return;
   const forced = new URLSearchParams(location.search).get('calidad');
   if (forced === 'alta' || forced === 'media' || forced === 'baja') return;
+  // Margen de calentamiento: los primeros segundos de partida no cuentan (shaders, catapulta, primer vuelo).
+  if (app.session && app.session.time < 3.5) {
+    f.acc = 0;
+    f.n = 0;
+    f.t = 0;
+    return;
+  }
   // Media (2.5 s) para la calidad adaptativa; en táctil exige más para no bajar de 60.
   f.acc += dt;
   f.n++;
@@ -798,9 +809,17 @@ function checkFps(dt) {
     f.n = 0;
     f.t = 0;
     const target = isTouch ? 52 : 36;
-    if (fps < target && f.degrade < 2) {
-      f.degrade++;
-      app.renderer.degrade(f.degrade);
+    if (fps < target) {
+      if (f.cool > 0) {
+        // Espera entre escalones para no encadenar degradadas por una racha puntual.
+        f.cool -= 2.5;
+      } else if (f.degrade < 3) {
+        // Baja un escalón cada vez. Si el paso no se aplica (calentamiento), no se gasta el escalón.
+        if (app.renderer.degrade(f.degrade + 1) !== false) {
+          f.degrade++;
+          f.cool = 5;
+        }
+      }
     }
   }
 }
