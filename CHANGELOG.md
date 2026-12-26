@@ -56,3 +56,8 @@ Resumen breve de lo hecho en `main`. Ordenado de lo más antiguo a lo más recie
 - Cabina: marcos de la cúpula y largueros más gruesos y cristal más claro (`25433e9`).
 - Silueta afinada en los tres peores (F-22 `fantasma`, Su-57 `espectro`, J-20 `arpia`): colores con más contraste, morro con caída, doble deriva más alta y girada, canards más grandes en el J-20 (`25433e9`).
 - Capturas antes/después de los tres y tiras de los 12 en `shots/f13-*`.
+
+## Fase 14 (cierre): visor más cerca y repaso en vuelo
+- Visor: distancia por defecto de la cámara `len × 2,0` (antes `len × 2,7`), con tope 28–60; los 12 cazas se ven más grandes de entrada y sin recortes (`5fe4a1`).
+- Repaso en vuelo y en calidad baja: persecución y cabina sin metal negro ni quemado (en la captura de persecución, ningún píxel del caza por encima de 245 de brillo; máximo 234). Sin cambios de código.
+- Capturas nuevas en `shots/f14-*` y tira final `shots/f14-tira-12-visor.png`.
