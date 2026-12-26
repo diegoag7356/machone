@@ -8,56 +8,52 @@ function mat(hex, opts = {}) {
   return new THREE.MeshStandardMaterial({ color: hex, roughness: 0.8, metalness: 0.25, ...opts });
 }
 
-// Materiales de tripulación compartidos entre todos los marinos (permite fusionarlos en una malla).
-let crewMats = null;
-function getCrewMats() {
-  if (crewMats) return crewMats;
-  crewMats = {
-    leg: mat(0x4a515c, { roughness: 0.9, metalness: 0.25 }),
-    skin: mat(0xe0b48f, { roughness: 0.8, metalness: 0 }),
-    helmet: mat(0xf2f2f2, { roughness: 0.5, metalness: 0.25 }),
-    vests: {
-      yellow: mat(0xf2c230, { roughness: 0.75, emissive: 0xf2c230, emissiveIntensity: 0.12 }),
-      green: mat(0x2fbf6a, { roughness: 0.75, emissive: 0x2fbf6a, emissiveIntensity: 0.12 }),
-      orange: mat(0xff7a2f, { roughness: 0.75, emissive: 0xff7a2f, emissiveIntensity: 0.12 }),
-      white: mat(0xf2c230, { roughness: 0.75, emissive: 0xf2c230, emissiveIntensity: 0.12 }),
+// Fase 7: tripulación instanciada. Dos mallas para todos los marinos (cuerpo con color por
+// vértice y chaleco con color por instancia) en vez de una malla fusionada por material.
+let crewShared = null;
+function getCrewShared() {
+  if (crewShared) return crewShared;
+  const bodyParts = [];
+  const vestParts = [];
+  const push = (list, geo, hex, x, y, z, rz = 0) => {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    if (rz) g.rotateZ(rz);
+    g.translate(x, y, z);
+    for (const name of Object.keys(g.attributes)) {
+      if (name !== 'position' && name !== 'normal' && name !== 'uv' && name !== 'color') g.deleteAttribute(name);
+    }
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    const c = new THREE.Color(hex);
+    const n = g.attributes.position.count;
+    const arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      arr[i * 3] = c.r;
+      arr[i * 3 + 1] = c.g;
+      arr[i * 3 + 2] = c.b;
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(arr, 3));
+    list.push(g);
+  };
+  // piernas, cabeza y casco (colores fijos)
+  for (const dx of [-0.13, 0.13]) push(bodyParts, new THREE.CylinderGeometry(0.11, 0.09, 0.95, 6), 0x4a515c, dx, 0.48, 0);
+  push(bodyParts, new THREE.SphereGeometry(0.17, 10, 8), 0xe0b48f, 0, 1.86, 0);
+  push(bodyParts, new THREE.SphereGeometry(0.185, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), 0xf2f2f2, 0, 1.88, 0);
+  // torso y brazos: geometría blanca que se tiñe con el color del chaleco de cada instancia
+  push(vestParts, new THREE.BoxGeometry(0.56, 0.72, 0.32), 0xffffff, 0, 1.32, 0);
+  for (const dx of [-0.37, 0.37]) push(vestParts, new THREE.CylinderGeometry(0.085, 0.075, 0.72, 6), 0xffffff, dx, 1.28, 0.04, dx < 0 ? -0.12 : 0.12);
+  crewShared = {
+    bodyGeo: mergeGeometries(bodyParts, false),
+    vestGeo: mergeGeometries(vestParts, false),
+    bodyMat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.25 }),
+    vestMat: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, metalness: 0.2 }),
+    colors: {
+      yellow: new THREE.Color(0xf2c230),
+      green: new THREE.Color(0x2fbf6a),
+      orange: new THREE.Color(0xff7a2f),
     },
   };
-  return crewMats;
-}
-
-function makeCrew(vestKey, armsUp = false) {
-  const cm = getCrewMats();
-  const vestMat = cm.vests[vestKey] || cm.vests.yellow;
-  const g = new THREE.Group();
-  for (const dx of [-0.13, 0.13]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.95, 6), cm.leg);
-    leg.position.set(dx, 0.48, 0);
-    g.add(leg);
-  }
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.72, 0.32), vestMat);
-  torso.position.y = 1.32;
-  g.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), cm.skin);
-  head.position.y = 1.86;
-  g.add(head);
-  const helmetMesh = new THREE.Mesh(new THREE.SphereGeometry(0.185, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), cm.helmet);
-  helmetMesh.position.y = 1.88;
-  g.add(helmetMesh);
-  for (const dx of [-0.37, 0.37]) {
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.72, 6), vestMat);
-    if (armsUp) {
-      arm.position.set(dx * 0.95, 1.92, 0.05);
-      arm.rotation.z = dx < 0 ? -0.35 : 0.35;
-      arm.rotation.x = -0.25;
-    } else {
-      arm.position.set(dx, 1.28, 0.04);
-      arm.rotation.z = dx < 0 ? -0.12 : 0.12;
-    }
-    g.add(arm);
-  }
-  g.scale.setScalar(1.18);
-  return g;
+  for (const g of [...bodyParts, ...vestParts]) g.dispose();
+  return crewShared;
 }
 
 export function buildCarrier() {
@@ -172,26 +168,19 @@ export function buildCarrier() {
     [18, 96, 'green', false, 0.5],
     [-12, 104, 'green', false, 0.0],
   ];
-  for (const [x, z, vest, up, yaw] of crewDefs) {
-    const c = makeCrew(vest, up);
-    c.position.set(x, 0.08, z);
-    c.rotation.y = yaw;
-    group.add(c);
-  }
-
   // Caña de catapulta (se mueve: malla aparte)
   const shuttle = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.25, 2.4), shuttleMat);
   shuttle.position.set(-16.4, 0.22, 80);
   group.add(shuttle);
 
-  // Vapor de catapulta
+  // Vapor de catapulta: 5 sprites con un solo material compartido (antes 10 con material propio).
   const steamMat = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xd8d5ce, transparent: true, opacity: 0, depthWrite: false });
   const steam = [];
-  for (let i = 0; i < 10; i++) {
-    const s = new THREE.Sprite(steamMat.clone());
-    s.position.set(-16.4 + (i % 2 ? 2 : -2), 1.2, 70 - i * 9);
-    s.scale.set(9 + i * 1.4, 6 + i, 1);
-    s.userData.phase = i * 0.7;
+  for (let i = 0; i < 5; i++) {
+    const s = new THREE.Sprite(steamMat);
+    s.position.set(-16.4 + (i % 2 ? 2.6 : -2.6), 1.4, 70 - i * 14);
+    s.scale.set(12 + i * 2.4, 8 + i * 1.6, 1);
+    s.userData.phase = i * 1.35;
     s.visible = false;
     group.add(s);
     steam.push(s);
@@ -208,7 +197,7 @@ export function buildCarrier() {
         collect(c);
         continue;
       }
-      if (!c.isMesh || c === redBlinker) continue;
+      if (!c.isMesh || c.isInstancedMesh || c === redBlinker) continue;
       const g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone();
       g.applyMatrix4(c.matrixWorld);
       if (!g.attributes.normal) g.computeVertexNormals();
@@ -240,6 +229,35 @@ export function buildCarrier() {
     }
   }
 
+  // Tripulación instanciada (2 draw calls para los 9 marinos), fuera de la fusión por material.
+  {
+    const cs = getCrewShared();
+    const n = crewDefs.length;
+    const body = new THREE.InstancedMesh(cs.bodyGeo, cs.bodyMat, n);
+    const vests = new THREE.InstancedMesh(cs.vestGeo, cs.vestMat, n);
+    body.name = 'crew-body';
+    vests.name = 'crew-vests';
+    body.frustumCulled = false;
+    vests.frustumCulled = false;
+    const m4 = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const pos = new THREE.Vector3();
+    const scl = new THREE.Vector3(1.18, 1.18, 1.18);
+    const up = new THREE.Vector3(0, 1, 0);
+    crewDefs.forEach(([x, z, vest, , yaw], i) => {
+      pos.set(x, 0.08, z);
+      q.setFromAxisAngle(up, yaw);
+      m4.compose(pos, q, scl);
+      body.setMatrixAt(i, m4);
+      vests.setMatrixAt(i, m4);
+      vests.setColorAt(i, cs.colors[vest] || cs.colors.yellow);
+    });
+    body.instanceMatrix.needsUpdate = true;
+    vests.instanceMatrix.needsUpdate = true;
+    if (vests.instanceColor) vests.instanceColor.needsUpdate = true;
+    group.add(body, vests);
+  }
+
   let steamLevel = 0;
   let shuttleZ = 80;
   return {
@@ -260,17 +278,17 @@ export function buildCarrier() {
     update(dt, time) {
       if (redBlinker) redBlinker.visible = Math.sin(time * 3.2) > 0.2;
       const active = steamLevel > 0.01;
+      const target = steamLevel * (0.3 + 0.12 * Math.sin(time * 14) ** 2);
+      steamMat.opacity += (target - steamMat.opacity) * Math.min(1, dt * 6);
+      if (!active && steamMat.opacity < 0.01) {
+        for (const s of steam) s.visible = false;
+        return;
+      }
       for (const s of steam) {
-        if (!active && s.material.opacity < 0.01) {
-          s.visible = false;
-          continue;
-        }
         s.visible = true;
-        const target = steamLevel * (0.16 + 0.16 * Math.sin(time * 14 + s.userData.phase) ** 2);
-        s.material.opacity += (target - s.material.opacity) * Math.min(1, dt * 6);
-        s.scale.x += ((5.5 + s.userData.phase * 1.1) * (0.7 + steamLevel * 0.5) - s.scale.x) * Math.min(1, dt * 4);
-        s.position.z = shuttleZ - 1 - s.userData.phase * 2.2;
-        s.position.x = -16.4 - 1.4 + Math.sin(s.userData.phase * 3.1 + time * 2) * 0.6;
+        s.scale.x += ((9 + s.userData.phase * 2.6) * (0.7 + steamLevel * 0.55) - s.scale.x) * Math.min(1, dt * 4);
+        s.position.z = shuttleZ - 1 - s.userData.phase * 4.2;
+        s.position.x = -16.4 - 1.4 + Math.sin(s.userData.phase * 3.1 + time * 2) * 0.8;
       }
     },
   };

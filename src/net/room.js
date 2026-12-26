@@ -42,9 +42,9 @@ export class RoomClient {
     return `machone:room:${normalizeCode(code)}`;
   }
 
-  connect() {
-    const supabase = getSupabase();
-    if (!supabase) return Promise.reject(new Error('online-no-config'));
+  async connect() {
+    const supabase = await getSupabase();
+    if (!supabase) throw new Error('online-no-config');
     const ch = supabase.channel(RoomClient.channelName(this.code), {
       config: { broadcast: { self: false, ack: false }, presence: { key: this.me.id } },
     });
