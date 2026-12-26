@@ -174,11 +174,15 @@ export function jetMaterials(v, enemy) {
     nozzle: new THREE.MeshStandardMaterial({ color: 0x2a2e33, metalness: 0.92, roughness: 0.3, envMapIntensity: 1.4 }),
     tire: new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.9 }),
     weathered: new THREE.MeshStandardMaterial({ color: 0x343a40, roughness: 0.8, metalness: 0.35, envMapIntensity: 1.0 }),
-    steel: new THREE.MeshStandardMaterial({ color: 0xd0d6dd, metalness: 0.88, roughness: 0.24, envMapIntensity: 1.35 }),
+    steel: null, // se asigna abajo (comparte material con el misil)
     missile: new THREE.MeshStandardMaterial({ color: 0xe4e8ec, metalness: 0.4, roughness: 0.42 }),
     missileTip: new THREE.MeshStandardMaterial({ color: 0xc23a2e, metalness: 0.3, roughness: 0.5 }),
     dark: new THREE.MeshStandardMaterial({ color: 0x0f1317, roughness: 0.88, metalness: 0.2 }),
   };
+  // Un avión = un draw call por material: acero→misil, punta de misil→acento, piezas oscuras→desgastado
+  mats.steel = mats.missile;
+  mats.missileTip = mats.accent;
+  mats.dark = mats.weathered;
   matCache.set(key, mats);
   return mats;
 }
