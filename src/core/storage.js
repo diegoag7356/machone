@@ -6,6 +6,7 @@ const DEFAULTS = {
   plane: 'halcon',
   sound: true,
   quality: 'auto', // auto | alta | media | baja
+  saverMode: false, // modo ahorro: sin bloom, sombras ni cáusticas; menos nubes y follaje (usa la calidad 'baja' especial)
   sensitivity: 1,
   touchSens: 'normal', // suave | normal | rapida (joystick táctil)
   invertY: false,

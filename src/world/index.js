@@ -2,6 +2,7 @@
 // Fase 7: solo Japon viaja en el paquete inicial; el resto de escenarios se descargan al pedirlos.
 import { createJapan } from './japan.js';
 import { tuneWorldLook } from './look.js';
+import { getSettings } from '../core/storage.js';
 
 export const WORLD_META = {
   japon: { name: 'Japón', subtitle: 'Monte Fuji · Tokio', desc: 'Atardecer sobre la bahía, Tokio y el Fuji.' },
@@ -14,10 +15,23 @@ export const WORLD_META = {
 
 const cache = new Map();
 
-/** Calidad visual según el nivel (alta | media | baja). */
+/** Modo ahorro: el ajuste saverMode está activo y no hay calidad forzada por URL. */
+function saverOn() {
+  if (!getSettings().saverMode) return false;
+  const search = typeof location !== 'undefined' ? location.search : '';
+  const forced = new URLSearchParams(search).get('calidad');
+  return !(forced === 'alta' || forced === 'media' || forced === 'baja');
+}
+
+/** Calidad visual según el nivel (alta | media | baja | ahorro). */
 export function qualityParams(tier) {
   if (tier === 'alta') return { tier, terrainSeg: 140, cityScale: 1, cloudCount: 48, oceanSeg: 72, shadows: true, bloom: true, pixelRatio: 1.5, foliage: 1, quality: 2 };
   if (tier === 'media') return { tier, terrainSeg: 104, cityScale: 0.7, cloudCount: 34, oceanSeg: 56, shadows: true, bloom: true, pixelRatio: 1.25, foliage: 0.6, quality: 1 };
+  // Modo ahorro (para iPhone viejo): parte de la calidad baja y aprieta más; el tier sigue siendo 'baja'
+  // para que el render y la sesión usen todas las rutas ligeras (sin bloom, sombras, cáusticas ni espejos).
+  if (saverOn()) {
+    return { tier: 'baja', ahorro: true, terrainSeg: 32, cityScale: 0.18, cloudCount: 3, oceanSeg: 12, shadows: false, bloom: false, pixelRatio: 0.65, foliage: 0.08, quality: 0 };
+  }
   return { tier, terrainSeg: 56, cityScale: 0.3, cloudCount: 8, oceanSeg: 24, shadows: false, bloom: false, pixelRatio: 0.85, foliage: 0.25, quality: 0 };
 }
 
@@ -45,7 +59,7 @@ export async function preloadWorlds() {
 
 export function getWorld(key, q) {
   const m = normKey(key);
-  const cacheKey = `${m}:${q.tier}`;
+  const cacheKey = `${m}:${q.tier}${q.ahorro ? '-a' : ''}`;
   if (cache.has(cacheKey)) return cache.get(cacheKey);
   if (!creators.has(m)) throw new Error(`mundo no cargado: ${m}`);
   const world = creators.get(m)(q);
@@ -57,7 +71,7 @@ export function getWorld(key, q) {
 /** Igual que getWorld pero descarga el escenario si hace falta (Japon ya va en el paquete inicial). */
 export async function getWorldAsync(key, q) {
   const m = normKey(key);
-  const cacheKey = `${m}:${q.tier}`;
+  const cacheKey = `${m}:${q.tier}${q.ahorro ? '-a' : ''}`;
   if (cache.has(cacheKey)) return cache.get(cacheKey);
   if (!creators.has(m)) {
     if (m === 'japon') creators.set(m, createJapan);

@@ -98,4 +98,61 @@ export function setupTouch(app, $) {
     paint();
   }
   app.input.touchSens = getSettings().touchSens || 'normal';
+
+  // ---------- Opciones: modo ahorro (además de Baja) ----------
+  // Se guarda como quality 'baja' + saverMode true; la app aplica la calidad en vivo con su propio chip Baja.
+  const qCont = $('opt-quality');
+  if (qCont) {
+    // Al pulsar otro chip (Auto/Alta/Media/Baja) se apaga el modo ahorro antes de que la app aplique la calidad.
+    qCont.addEventListener('click', (e) => {
+      const b = e.target.closest && e.target.closest('.chip');
+      if (!b || b.dataset.v === 'ahorro') return;
+      if (getSettings().saverMode) setSettings({ saverMode: false });
+    }, true);
+    const syncChips = () => {
+      const on = !!getSettings().saverMode;
+      let mine = qCont.querySelector('.chip[data-v="ahorro"]');
+      const base = qCont.querySelector('.chip[data-v="baja"]');
+      if (!base) return;
+      if (!mine) {
+        mine = document.createElement('button');
+        mine.className = 'chip';
+        mine.dataset.v = 'ahorro';
+        mine.textContent = 'Ahorro';
+        mine.title = 'Sin bloom, sombras ni cáusticas; menos nubes y follaje';
+        mine.addEventListener('click', (e) => {
+          e.stopPropagation();
+          app.audio.uiClick();
+          setSettings({ saverMode: true });
+          // El chip Baja de la app guarda quality 'baja' y aplica la calidad en vivo (con saverMode activo da ahorro).
+          qCont.querySelector('.chip[data-v="baja"]')?.click();
+          syncChips();
+        });
+        base.after(mine);
+      }
+      for (const b of qCont.querySelectorAll('.chip')) {
+        if (b.dataset.v === 'ahorro') b.classList.toggle('active', on);
+        else if (on && b.classList.contains('active')) b.classList.remove('active');
+      }
+    };
+    syncChips();
+    new MutationObserver(syncChips).observe(qCont, { childList: true });
+  }
+
+  // ---------- Contador de FPS: añade la calidad en uso y el escalón de degradado ----------
+  const fpsEl = document.getElementById('fps');
+  if (fpsEl) {
+    const paintFps = () => {
+      const txt = fpsEl.textContent || '';
+      if (!txt || txt === '— FPS') return;
+      const base = txt.split(' · ')[0].trim();
+      const tier = (app.renderer && app.renderer.quality && app.renderer.quality.tier) || '?';
+      const label = getSettings().saverMode && tier === 'baja' ? 'AHORRO' : String(tier).toUpperCase();
+      const deg = (app.fps && app.fps.degrade) || 0;
+      const out = `${base} · ${label} · DEG ${deg}`;
+      if (fpsEl.textContent !== out) fpsEl.textContent = out;
+    };
+    new MutationObserver(paintFps).observe(fpsEl, { childList: true, characterData: true, subtree: true });
+    setInterval(paintFps, 400);
+  }
 }

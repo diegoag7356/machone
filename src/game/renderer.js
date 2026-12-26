@@ -86,11 +86,11 @@ export class ViewRenderer {
     this.rendererName = rendererName;
   }
 
-  /** Densidad de píxeles efectiva: en táctil nunca pasa de ~1.15 (0.85 en calidad baja). */
+  /** Densidad de píxeles efectiva: en táctil nunca pasa de ~1.15 (0.85 en baja, 0.65 en ahorro). */
   _basePixelRatio(q) {
     const dpr = window.devicePixelRatio || 1;
     if (this.isTouch) {
-      const cap = q.tier === 'baja' ? 0.85 : Math.min(q.pixelRatio, 1.15);
+      const cap = q.tier === 'baja' ? (q.ahorro ? 0.65 : 0.85) : Math.min(q.pixelRatio, 1.15);
       return Math.min(dpr, cap);
     }
     return Math.min(dpr, q.pixelRatio);
