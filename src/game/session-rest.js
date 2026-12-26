@@ -7,7 +7,7 @@ import { Effects } from './effects.js';
 import { formatClock } from '../core/format.js';
 import { computeShake, shakeOffsets, vaporIntensity, engineDamage, sprayIntensity } from './immersion.js';
 
-const UP = [0, 1, 0];
+const UP = new THREE.Vector3(0, 1, 0);
 const _v1 = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const _v3 = new THREE.Vector3();
