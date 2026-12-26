@@ -95,40 +95,60 @@ input {
   .modal {
     padding: 18px;
   }
-  /* Resumen de partida legible en móvil: rejilla de 2 columnas y botones grandes */
+  /* Resumen de partida compacto en móvil: cabe entero en horizontal y los botones quedan a la vista */
+  #results-overlay .modal {
+    padding: 10px 12px;
+  }
+  #results-overlay .res-title,
+  #results-overlay #res-title {
+    font-size: 30px;
+    margin: 2px 0;
+  }
+  #results-overlay #res-sub {
+    margin-bottom: 6px;
+    font-size: 12px;
+    line-height: 1.25;
+  }
   .res-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
   }
   .res-stat {
-    padding: 8px 10px;
+    padding: 5px 8px;
   }
   .res-stat span {
-    font-size: 10.5px;
-    letter-spacing: 0.12em;
-  }
-  .res-stat b {
-    font-size: 26px;
-  }
-  .res-table {
-    margin-top: 8px;
-  }
-  .res-row {
-    grid-template-columns: 26px 1fr auto auto;
-    gap: 6px;
-    padding: 7px 8px;
-    font-size: 13px;
-  }
-  .res-row.head {
-    font-size: 10.5px;
+    font-size: 9px;
     letter-spacing: 0.08em;
   }
+  .res-stat b {
+    font-size: 21px;
+    line-height: 1.05;
+  }
+  .res-stat:last-child b {
+    font-size: 14px;
+    line-height: 1.1;
+  }
+  .res-table {
+    margin-top: 6px;
+  }
+  .res-row {
+    grid-template-columns: 24px 1fr auto auto;
+    gap: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+  .res-row.head {
+    font-size: 9.5px;
+    letter-spacing: 0.06em;
+  }
   #results-overlay .modal-actions {
-    gap: 8px;
+    margin-top: 8px;
+    gap: 6px;
   }
   #results-overlay .modal-actions .btn {
-    flex: 1 1 100%;
-    min-height: 46px;
+    min-height: 38px;
+    padding: 6px 10px;
+    font-size: 14px;
   }
 }
 
