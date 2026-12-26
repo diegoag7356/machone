@@ -254,7 +254,7 @@ function renderQuick() {
   $('quick-plane-name').textContent = plane.name;
   $('quick-plane-role').textContent = plane.role;
   const sk = SKILLS.find((s) => s.v === u.skill);
-  $('quick-info').innerHTML = `<b>${escapeHtml(WORLD_META[u.map].name)}</b> · ${u.enemies} rivales · dificultad ${sk.l.toL​owerCase()} · tu caza: ${escapeHtml(plane.name)}.<br>Meta: 8 derribos o el que más tenga en 5 minutos.`;
+  $('quick-info').innerHTML = `<b>${escapeHtml(WORLD_META[u.map].name)}</b> · ${u.enemies} rivales · dificultad ${sk.l.toLowerCase()} · tu caza: ${escapeHtml(plane.name)}.<br>Meta: 8 derribos o el que más tenga en 5 minutos.`;
 }
 
 // ---------- Carreras ----------
@@ -270,7 +270,7 @@ function renderRaces() {
   $('race-plane-role').textContent = plane.role;
   const sk = SKILLS.find((s) => s.v === u.skill);
   const rec = getSettings().records[track.id];
-  $('race-info').innerHTML = `<b>${escapeHtml(track.name)}</b> · ${track.gates} puertas · ${u.racers} rivales · dificultad ${sk.l.toL​owerCase()}.<br>Tu mejor tiempo: <b>${rec ? formatTime(rec) : '—'}</b>. Salida en el aire, sin catapulta.`;
+  $('race-info').innerHTML = `<b>${escapeHtml(track.name)}</b> · ${track.gates} puertas · ${u.racers} rivales · dificultad ${sk.l.toLowerCase()}.<br>Tu mejor tiempo: <b>${rec ? formatTime(rec) : '—'}</b>. Salida en el aire, sin catapulta.`;
   renderCustomCircuits();
 }
 
