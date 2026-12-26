@@ -11,6 +11,12 @@ export function buildFuselage(v, mats, L, W, H, group) {
   const bodyY = v.bodyY || 0;
 
   // ---------- Fuselaje (loft de secciones suavizadas) ----------
+  // La cola se dimensiona para cubrir las toberas (nada de motores flotando detrás).
+  const nacelle = v.intake === 'nacelle';
+  const engR = v.engineR || 0.5;
+  const twinX = v.twinEngine ? Math.abs(v.engineX || W * 0.3) : 0;
+  const tailW = nacelle ? 0.62 : Math.min(0.92, Math.max(0.56, ((twinX + engR) * 2 * 1.06) / W));
+  const tailH = nacelle ? 0.56 : Math.min(0.72, Math.max(0.5, (engR * 2 * 1.06) / H));
   const profile = [
     [0.0, 0.05, 0.05],
     [0.055, 0.24, 0.2],
@@ -19,9 +25,9 @@ export function buildFuselage(v, mats, L, W, H, group) {
     [0.29, 0.92, 0.86],
     [0.41, 1.0, 1.0],
     [0.62, 1.0, 0.98],
-    [0.8, 0.86, 0.8],
-    [0.92, 0.64, 0.58],
-    [1.0, 0.44, 0.4],
+    [0.8, 0.86 + (tailW - 0.56) * 0.25, 0.8 + (tailH - 0.5) * 0.25],
+    [0.92, 0.6 + (tailW - 0.56) * 0.5, 0.54 + (tailH - 0.5) * 0.5],
+    [1.0, tailW, tailH],
   ];
   const sections = profile.map(([f, wf, hf]) => ({
     z: -L / 2 + f * L,
@@ -64,10 +70,10 @@ export function buildFuselage(v, mats, L, W, H, group) {
   canopy.position.set(0, cBaseY, cz);
   canopy.renderOrder = 2;
   group.add(canopy);
-  // parabrisas delantero más tendido (segunda burbuja baja delante)
+  // parabrisas delantero más tendido (segunda burbuja baja, pegada al morro)
   const wind = new THREE.Mesh(domeGeo, mats.glass);
-  wind.scale.set(cw * 0.78, ch * 0.52, cl * 0.3);
-  wind.position.set(0, cBaseY - 0.02, cz - cl * 0.47);
+  wind.scale.set(cw * 0.74, ch * 0.5, cl * 0.28);
+  wind.position.set(0, cBaseY - ch * 0.1, cz - cl * 0.36);
   wind.renderOrder = 2;
   group.add(wind);
 
@@ -85,32 +91,30 @@ export function buildFuselage(v, mats, L, W, H, group) {
     group.add(rail);
   }
 
-  // interior: asientos, cascos, visores y panel
-  const canopyInt = new THREE.Group();
+  // interior: asientos, cascos, visores y panel (directos al grupo para fusionarse por material)
   for (let i = 0; i < seats; i++) {
     const seatZ = seats === 2 ? cz + (i === 0 ? -0.22 : 0.34) * cl : cz + 0.12 * cl;
     const seat = new THREE.Mesh(bevelBox(cw * 0.46, 0.32, 0.16), mats.dark);
     seat.position.set(0, cBaseY + 0.14, seatZ + 0.05);
-    canopyInt.add(seat);
+    group.add(seat);
     const back = new THREE.Mesh(bevelBox(cw * 0.46, 0.46, 0.1), mats.dark);
     back.position.set(0, cBaseY + 0.38, seatZ + 0.2);
     back.rotation.x = -0.18;
-    canopyInt.add(back);
+    group.add(back);
     const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.145, 8, 6), mats.weathered);
     helmet.position.set(0, cBaseY + 0.36, seatZ - 0.02);
-    canopyInt.add(helmet);
+    group.add(helmet);
     const visor = new THREE.Mesh(bevelBox(0.22, 0.06, 0.05), mats.dark);
     visor.position.set(0, cBaseY + 0.38, seatZ - 0.14);
-    canopyInt.add(visor);
+    group.add(visor);
   }
   const coaming = new THREE.Mesh(bevelBox(cw * 1.15, 0.13, 0.5), mats.dark);
   coaming.position.set(0, cBaseY + 0.04, cz - cl * 0.55);
-  canopyInt.add(coaming);
+  group.add(coaming);
   const hud = new THREE.Mesh(bevelBox(0.26, 0.17, 0.03), mats.trim);
   hud.position.set(0, cBaseY + 0.19, cz - cl * 0.44);
   hud.rotation.x = -0.25;
-  canopyInt.add(hud);
-  group.add(canopyInt);
+  group.add(hud);
 
   // ---------- Tomas de aire ----------
   if (v.intake === 'nacelle') {
