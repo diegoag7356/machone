@@ -58,7 +58,7 @@ export async function getWorldAsync(key, q) {
   const cacheKey = `${m}:${q.tier}`;
   if (cache.has(cacheKey)) return cache.get(cacheKey);
   if (!creators.has(m)) {
-    if (m === 'japon') creators.set(m, () => createJapan);
+    if (m === 'japon') creators.set(m, createJapan);
     else if (m === 'harpia') {
       await moduleHarpiaLoaded();
       const mod = await import('./harpia.js');
