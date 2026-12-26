@@ -1,0 +1,31 @@
+/* FASE 4: contador de FPS opcional y circuito propio en carreras */
+#fps {
+  position: fixed;
+  top: 10px;
+  right: 12px;
+  z-index: 60;
+  padding: 4px 9px;
+  font: 700 12px/1.2 'Rajdhani', system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  color: #d9f7ff;
+  background: rgba(6, 12, 20, 0.62);
+  border: 1px solid rgba(120, 220, 255, 0.35);
+  border-radius: 4px;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.custom-circuit {
+  margin-top: 14px;
+}
+.custom-circuit .chips { margin: 8px 0; }
+.custom-circuit .file-btn {
+  display: inline-block;
+  cursor: pointer;
+  margin: 2px 0 6px;
+}
+.custom-circuit .opt-desc.err {
+  color: #ff9c90;
+  border-left-color: #ff6a5a;
+}
+.custom-circuit #race-custom-start { margin-top: 6px; }
+.custom-circuit #race-custom-start:disabled { opacity: 0.45; cursor: not-allowed; }

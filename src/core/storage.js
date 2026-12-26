@@ -8,6 +8,7 @@ const DEFAULTS = {
   quality: 'auto', // auto | alta | media | baja
   sensitivity: 1,
   invertY: false,
+  showFps: false, // contador de FPS (oculto por defecto)
   progress: {}, // misión -> { done, best }
   records: {}, // circuito -> mejor tiempo
   seenHelp: false,

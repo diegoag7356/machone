@@ -5,6 +5,7 @@ import '@fontsource/rajdhani/700.css';
 import '@fontsource-variable/inter';
 import './styles.css';
 import './mobile.css';
+import './fase4.css';
 
 // /visor abre el visor de desarrollo (sin menú ni partida). El resto, el juego normal.
 const path = location.pathname.replace(/\/+$/, '');

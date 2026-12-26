@@ -1,0 +1,12 @@
+{
+  "circuitos": [
+    {
+      "file": "harpia-vuelta.json",
+      "name": "Vuelta a Harpia"
+    },
+    {
+      "file": "japon-tokio.json",
+      "name": "Tokio 8 puertas"
+    }
+  ]
+}
