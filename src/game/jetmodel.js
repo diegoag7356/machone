@@ -8,6 +8,20 @@ import { clamp } from '../core/rng.js';
 import { bevelBox, wingGeometry, finGeometry, jetMaterials } from './jetparts.js';
 import { buildFuselage } from './jetfuselage.js';
 
+// Materiales compartidos entre aviones (luces y emblemas): sin duplicados por instancia.
+const basicCache = new Map();
+function basicMat(hex) {
+  if (!basicCache.has(hex)) basicCache.set(hex, new THREE.MeshBasicMaterial({ color: hex, toneMapped: false }));
+  return basicCache.get(hex);
+}
+const roundelCache = new Map();
+function roundelMat(key) {
+  if (!roundelCache.has(key)) {
+    roundelCache.set(key, new THREE.MeshBasicMaterial({ map: roundelTexture(key), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  }
+  return roundelCache.get(key);
+}
+
 /**
  * Construye un caza procedural.
  * @param {object} jetDef ficha de AIRCRAFT
@@ -112,8 +126,7 @@ export function buildJet(jetDef, { enemy = false, roundel = null } = {}) {
     }
 
     // luz de navegación en la punta del ala (roja a babor, verde a estribor)
-    const navMat = new THREE.MeshBasicMaterial({ color: sx < 0 ? 0xff3b2f : 0x3bff6a, toneMapped: false });
-    const nav = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), navMat);
+    const nav = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), basicMat(sx < 0 ? 0xff3b2f : 0x3bff6a));
     nav.position.set(sx * (halfSpan + 0.02), tipY + 0.02, tipZ + tipChord * 0.35);
     group.add(nav);
   }
@@ -129,7 +142,8 @@ export function buildJet(jetDef, { enemy = false, roundel = null } = {}) {
 
   // ---------- Derivas verticales + timones ----------
   const tails = v.twinTail ? [-v.tailX, v.tailX] : [0];
-  const tailBaseY = bodyY + (v.tailY ?? H * 0.3);
+  // Base de la deriva apoyada en el fuselaje (o en la nacela, en aviones con motores exteriores).
+  const tailBaseY = bodyY + (v.tailY ?? (v.intake === 'nacelle' ? -H * 0.08 : v.twinTail ? H * 0.16 : H * 0.24));
   const cant = v.tailCant || 0;
   for (const tx of tails) {
     const fin = new THREE.Mesh(finGeometry({ chord: v.tailChord, height: v.tailHeight, sweep: v.tailSweep, tipChord: 0.9 }), mats.body);
@@ -153,10 +167,9 @@ export function buildJet(jetDef, { enemy = false, roundel = null } = {}) {
     rudders.push(rp);
   }
   // baliza anticolisión en la primera deriva y antena dorsal
-  const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff2a20, toneMapped: false });
   const bTail = tails[0];
   const bTopX = bTail + (v.twinTail ? (bTail < 0 ? -1 : 1) * Math.sin(cant) * v.tailHeight : 0);
-  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 5), beaconMat);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 5), basicMat(0xff2a20));
   beacon.position.set(bTopX, tailBaseY + v.tailHeight + 0.16, L * 0.33 + v.tailSweep + 0.45);
   group.add(beacon);
   const antenna = new THREE.Mesh(bevelBox(0.05, 0.42, 0.45), mats.trim);
@@ -170,6 +183,11 @@ export function buildJet(jetDef, { enemy = false, roundel = null } = {}) {
   const engX = v.twinEngine ? [-(v.engineX || W * 0.3), v.engineX || W * 0.3] : [0];
   const engY = bodyY + (v.intake === 'nacelle' ? -H * 0.17 : -H * 0.04);
   const engR = v.engineR || 0.5;
+  // Materiales de motor compartidos entre todos los motores del mismo avión.
+  const glowMat = new THREE.MeshBasicMaterial({ color: enemy ? 0x7a2a1a : 0x8a3a18 });
+  const fMat = new THREE.MeshBasicMaterial({ color: 0xff9a3c, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const coreMat = new THREE.MeshBasicMaterial({ color: 0xbfe0ff, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const dMat = new THREE.MeshBasicMaterial({ color: 0xffe0b0, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   for (const ex of engX) {
     const noz = new THREE.Mesh(new THREE.CylinderGeometry(engR * 0.84, engR, 1.5, 14, 1, true), mats.nozzle);
     noz.rotation.x = Math.PI / 2;
@@ -179,31 +197,33 @@ export function buildJet(jetDef, { enemy = false, roundel = null } = {}) {
     petal.rotation.x = Math.PI / 2;
     petal.position.set(ex, engY, tailZ - 0.55);
     group.add(petal);
-    const glowMat = new THREE.MeshBasicMaterial({ color: enemy ? 0x7a2a1a : 0x8a3a18 });
     const glow = new THREE.Mesh(new THREE.CircleGeometry(engR * 0.8, 14), glowMat);
     glow.position.set(ex, engY, tailZ + 0.62);
     group.add(glow);
     nozzles.push(glow);
-    const fMat = new THREE.MeshBasicMaterial({ color: 0xff9a3c, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     const flame = new THREE.Mesh(new THREE.ConeGeometry(engR * 0.62, 4.8, 12, 1, true), fMat);
     flame.rotation.x = Math.PI / 2;
     flame.position.set(ex, engY, tailZ + 0.7 + 2.4);
     flame.visible = false;
     group.add(flame);
-    const coreMat = new THREE.MeshBasicMaterial({ color: 0xbfe0ff, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     const core = new THREE.Mesh(new THREE.ConeGeometry(engR * 0.32, 2.6, 8, 1, true), coreMat);
     core.rotation.x = Math.PI / 2;
     core.position.set(ex, engY, tailZ + 0.7 + 1.3);
     core.visible = false;
     group.add(core);
     const diamonds = new THREE.Group();
-    const dMat = new THREE.MeshBasicMaterial({ color: 0xffe0b0, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const dParts = [];
     for (let i = 0; i < 3; i++) {
-      const d = new THREE.Mesh(new THREE.ConeGeometry(engR * (0.34 - i * 0.07), 0.55, 8, 1, true), dMat);
-      d.rotation.x = Math.PI / 2;
-      d.position.set(ex, engY, tailZ + 1.0 + i * 1.05);
-      diamonds.add(d);
+      const dg = new THREE.ConeGeometry(engR * (0.34 - i * 0.07), 0.55, 8, 1, true).toNonIndexed();
+      dg.rotateX(Math.PI / 2);
+      dg.translate(0, 0, 1.0 + i * 1.05 - 0.7);
+      dParts.push(dg);
     }
+    const dMerged = mergeGeometries(dParts, false) || dParts[0];
+    for (const p of dParts) if (p !== dMerged) p.dispose();
+    const dMesh = new THREE.Mesh(dMerged, dMat);
+    diamonds.add(dMesh);
+    diamonds.position.set(ex, engY, tailZ + 0.7);
     diamonds.visible = false;
     group.add(diamonds);
     flames.push({ flame, core, diamonds });
@@ -212,7 +232,7 @@ export function buildJet(jetDef, { enemy = false, roundel = null } = {}) {
   // ---------- Emblemas en las alas ----------
   const rk = enemy ? roundel || 'jp' : roundel || v.roundel;
   if (rk && rk !== 'none') {
-    const rMat = new THREE.MeshBasicMaterial({ map: roundelTexture(rk), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const rMat = roundelMat(rk);
     const t = 0.62;
     const leZ = wingRootZ - front - lerx * (1 - t) + sweep * t;
     const chordT = rootChord * (1 - t) + tipChord * t;
