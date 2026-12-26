@@ -23,9 +23,9 @@ export const PHYS = {
   stallPitchDrop: 0.95,
   // Fase 9: sustentación, viento y pérdida de energía al tirar fuerte
   pullLimit: 0.62,
-  pullDrag: 62,
-  pullSag: 6.5,
-  pullNoseDrop: 0.32,
+  pullDrag: 30,
+  pullSag: 4.5,
+  pullNoseDrop: 0.2,
   windSpeed: 9,
 };
 
@@ -132,7 +132,7 @@ export function stepFlight(st, input = EMPTY_INPUT, dt, spec) {
   if (stalled) dPitch += -PHYS.stallPitchDrop * dt;
   const dRoll = -rollIn * rollRate * dt;
   // El pedal solo es timón: guiñada pequeña, nunca un giro sobre el eje vertical.
-  const dYaw = -yawIn * spec.yawRate * authority * 0.55 * dt + bankTurn * dt;
+  const dYaw = -yawIn * spec.yawRate * authority * 0.25 * dt + bankTurn * dt;
 
   q.multiply(_q1.setFromAxisAngle(AXIS_X, dPitch));
   q.multiply(_q2.setFromAxisAngle(AXIS_Z, dRoll));
