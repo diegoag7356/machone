@@ -368,3 +368,40 @@ body.visor-body {
     height: 160px;
   }
 }
+
+/* Retoque de anillos (Fase 4) */
+.v-ring-edit {
+  margin: 4px 0 10px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(4, 16, 27, 0.45);
+}
+.v-ring-row {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  padding: 6px 4px;
+  min-height: 38px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.v-ring-row.selected {
+  background: rgba(74, 216, 255, 0.16);
+  border-radius: 5px;
+  box-shadow: inset 2px 0 0 #4ad8ff;
+}
+.v-ring-row.selected b {
+  color: #4ad8ff;
+}
+.v-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
