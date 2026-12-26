@@ -98,6 +98,7 @@ export class ViewRenderer {
 
   setWorld(world, q) {
     this.world = world;
+    this._worldAt = typeof performance !== 'undefined' ? performance.now() : 0;
     this.quality = q;
     this.runtimeScale = 1;
     this.renderer.setPixelRatio(this._basePixelRatio(q));
@@ -191,6 +192,8 @@ export class ViewRenderer {
 
   /** Reduce carga en cliente (calidad automática): baja resolución y luego bloom/sombras. */
   degrade(step) {
+    // Margen de calentamiento: no se degrada en los primeros segundos de partida.
+    if (typeof performance !== 'undefined' && performance.now() - (this._worldAt || 0) < 3800) return;
     if (step === 1) {
       this.runtimeScale = 0.8;
       this.renderer.setPixelRatio(this._basePixelRatio(this.quality) * this.runtimeScale);
@@ -201,6 +204,11 @@ export class ViewRenderer {
       if (this.world && this.world.sun) this.world.sun.castShadow = false;
       this.renderer.shadowMap.enabled = false;
       this.runtimeScale = 0.68;
+      this.renderer.setPixelRatio(this._basePixelRatio(this.quality) * this.runtimeScale);
+      if (this.composer) this.composer.setPixelRatio(this.renderer.getPixelRatio());
+    } else if (step >= 3) {
+      // Último recurso del auto-degrade: baja todavía más la resolución interna.
+      this.runtimeScale = 0.58;
       this.renderer.setPixelRatio(this._basePixelRatio(this.quality) * this.runtimeScale);
       if (this.composer) this.composer.setPixelRatio(this.renderer.getPixelRatio());
     }
