@@ -407,15 +407,16 @@ export function drawHud(ctx, W, H, session, camera) {
     ctx.font = `400 ${Math.round(52 * s)}px 'Bebas Neue', Rajdhani, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('¡MISIL!', W / 2, H * 0.2);
+    const wy = touch ? H * 0.36 : H * 0.2;
+    ctx.fillText('¡MISIL!', W / 2, wy);
     ctx.font = `700 ${Math.round(15 * s)}px Rajdhani, Inter, sans-serif`;
     ctx.fillStyle = '#ffd0c8';
-    ctx.fillText('PULSA F / BENG. PARA SOLTAR BENGALAS', W / 2, H * 0.2 + 38 * s);
+    ctx.fillText(touch ? 'TOCA BENG. PARA SOLTAR BENGALAS' : 'PULSA F / BENG. PARA SOLTAR BENGALAS', W / 2, wy + 38 * s);
   }
 
   // ---------- Fijado / pérdida ----------
-  // En táctil (persecución) el aviso de fijado sube para no quedar bajo los botones.
-  const lockY = cockpitOn ? H * 0.7 : touch ? H - 138 * s : H - 86 * s;
+  // En táctil el aviso de fijado sube para no quedar bajo los botones.
+  const lockY = touch ? H * 0.56 : cockpitOn ? H * 0.7 : H - 86 * s;
   if (p.alive && !session.isRace) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -444,7 +445,7 @@ export function drawHud(ctx, W, H, session, camera) {
   // ---------- Avisos ----------
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  let ny = cockpitOn ? H * 0.77 : H - 150 * s;
+  let ny = touch ? H * 0.64 : cockpitOn ? H * 0.77 : H - 150 * s;
   const now = session.time;
   for (let i = session.notices.length - 1; i >= 0; i--) {
     const n = session.notices[i];
