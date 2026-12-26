@@ -10,6 +10,7 @@ const DEFAULTS = {
   invertY: false,
   showFps: false, // contador de FPS (oculto por defecto)
   controlsSize: 'normal', // normal | grande (botones táctiles)
+  seenTouchHelp: false, // ayuda de controles táctiles ya vista
   progress: {}, // misión -> { done, best }
   records: {}, // circuito -> mejor tiempo
   seenHelp: false,
