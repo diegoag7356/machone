@@ -147,3 +147,15 @@
   color: var(--muted);
   line-height: 1.35;
 }
+
+/* Pantallas bajas (móvil en horizontal): la ayuda cabe entera sin scroll ni botón cortado */
+@media (max-height: 480px) {
+  .touch-help { padding: 12px 16px; }
+  .touch-help h2 { font-size: 24px; margin: 2px 0 6px; }
+  .touch-help .modal-kicker { font-size: 10px; }
+  .touch-help-list { margin: 6px 0; gap: 6px; }
+  .touch-help-list li { padding: 6px 9px; font-size: 13px; line-height: 1.25; }
+  .touch-help-note { font-size: 12px; margin-bottom: 8px; line-height: 1.25; }
+  .touch-help .modal-actions { margin-top: 6px; gap: 8px; }
+  .touch-help .modal-actions .btn { padding: 8px 16px; font-size: 15px; }
+}
