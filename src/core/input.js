@@ -70,10 +70,8 @@ export class Input {
       e.preventDefault();
     };
     this._onMouseUp = (e) => {
-      if (e.button === 0) {
-        this.mouseFire = false;
-        this.dragging = false;
-      }
+      if (e.button === 0) this.mouseFire = false;
+      if (e.button === 0) this.dragging = false;
     };
     this._onContext = (e) => e.preventDefault();
     this._onLockChange = () => {
@@ -159,7 +157,7 @@ export class Input {
     if (this.touchStick.active) {
       pitch += -this.touchStick.y;
       roll += this.touchStick.x;
-      yaw += -this.touchStick.x * 0.25;
+      // El joystick táctil solo manda cabeceo y alabeo: el giro sale del banqueo, como en el resto de mandos.
     }
     let throttle = 0;
     if (k.has('ShiftLeft') || k.has('ShiftRight') || k.has('KeyR')) throttle += 1;

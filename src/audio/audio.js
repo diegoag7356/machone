@@ -146,17 +146,20 @@ export class GameAudio {
   updateEngine(throttle, ab, speedNorm) {
     const e = this.engine;
     if (!e || !this.ctx) return;
+    // Golpe de encendido al pasar de empuje militar a postquemador.
+    if (ab && !e.wasAb) this.abKick();
+    e.wasAb = ab;
     const t = this.ctx.currentTime;
-    const f = 58 + throttle * 55 + (ab ? 46 : 0) + speedNorm * 26;
+    const f = 58 + throttle * 55 + (ab ? 62 : 0) + speedNorm * 26;
     e.osc.frequency.setTargetAtTime(f, t, 0.12);
     e.osc2.frequency.setTargetAtTime(f * 2.02, t, 0.12);
     e.sub.frequency.setTargetAtTime(38 + throttle * 26 + (ab ? 18 : 0), t, 0.15);
     e.filt.frequency.setTargetAtTime(360 + throttle * 420 + (ab ? 700 : 0), t, 0.15);
     // equilibrio: motor presente en crucero, viento que crece sin taparlo y postquemador con cuerpo
-    e.g.gain.setTargetAtTime(0.085 + throttle * 0.085 + (ab ? 0.1 : 0), t, 0.15);
-    e.subGain.gain.setTargetAtTime(0.045 + throttle * 0.06 + (ab ? 0.085 : 0), t, 0.18);
-    e.nzGain.gain.setTargetAtTime(0.012 + (ab ? 0.085 : 0) + throttle * 0.018, t, 0.15);
-    e.nzFilt.frequency.setTargetAtTime(280 + (ab ? 620 : 0), t, 0.15);
+    e.g.gain.setTargetAtTime(0.085 + throttle * 0.085 + (ab ? 0.15 : 0), t, 0.12);
+    e.subGain.gain.setTargetAtTime(0.045 + throttle * 0.06 + (ab ? 0.145 : 0), t, 0.15);
+    e.nzGain.gain.setTargetAtTime(0.012 + (ab ? 0.16 : 0) + throttle * 0.018, t, 0.12);
+    e.nzFilt.frequency.setTargetAtTime(280 + (ab ? 980 : 0), t, 0.12);
     // viento: sube con la velocidad
     const sp = Math.max(0, Math.min(1.25, speedNorm));
     e.windGain.gain.setTargetAtTime(0.008 + sp * sp * 0.065 + (ab ? 0.016 : 0), t, 0.2);
@@ -204,6 +207,13 @@ export class GameAudio {
     g.connect(this.master);
     o.start(t);
     o.stop(t + dur + 0.06);
+  }
+
+  /** Golpe seco de encendido del postquemador (se llama solo al pasar de apagado a encendido). */
+  abKick() {
+    this._noise(0.32, 180, 0.7, 0.34, 'lowpass', 900);
+    this._noise(0.16, 1800, 0.8, 0.16, 'bandpass', 3200);
+    this._tone(92, 0.26, 0.2, 'sawtooth', 150);
   }
 
   /** Golpe de viento y chorro de vapor al salir de la catapulta. */
