@@ -405,3 +405,128 @@ body.visor-body {
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+/* Fase 5: mira central del modo mundo */
+#v-cross {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  pointer-events: none;
+  z-index: 2;
+}
+#v-cross::before,
+#v-cross::after {
+  content: '';
+  position: absolute;
+  background: rgba(109, 255, 166, 0.9);
+  box-shadow: 0 0 0 1px rgba(2, 12, 20, 0.7);
+}
+#v-cross::before {
+  left: 16px;
+  top: 4px;
+  width: 2px;
+  height: 26px;
+}
+#v-cross::after {
+  top: 16px;
+  left: 4px;
+  height: 2px;
+  width: 26px;
+}
+
+/* Fase 5: móvil estrecho (390 px) — el panel no tapa la escena y los controles se tocan con el dedo */
+@media (max-width: 520px) {
+  .v-title {
+    font-size: 18px;
+  }
+  #visor-top {
+    gap: 6px;
+    padding: calc(6px + env(safe-area-inset-top)) 8px 6px;
+  }
+  .v-tab {
+    padding: 8px 10px;
+    min-height: 38px;
+  }
+  .v-pick {
+    padding: 3px 6px;
+  }
+  .v-pick select {
+    max-width: 108px;
+    font-size: 12px;
+    min-height: 30px;
+  }
+  #visor-panel {
+    max-height: 40vh;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  }
+  #v-json {
+    height: 84px;
+  }
+}
+
+@media (pointer: coarse) {
+  .v-btn {
+    min-height: 44px;
+    font-size: 13px;
+    padding: 10px 12px;
+  }
+  .v-ring-row {
+    min-height: 44px;
+    padding: 8px 6px;
+  }
+  .v-hold {
+    min-height: 48px;
+  }
+  .v-ring-list li {
+    padding: 0 4px;
+  }
+  /* Slider con tirador grande para el dedo */
+  .v-grid input[type='range'],
+  .v-radio input[type='range'],
+  #v-ring-radio {
+    height: 40px;
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    touch-action: pan-y;
+  }
+  .v-grid input[type='range']::-webkit-slider-runnable-track,
+  .v-radio input[type='range']::-webkit-slider-runnable-track {
+    height: 8px;
+    border-radius: 4px;
+    background: rgba(109, 255, 166, 0.28);
+    border: 1px solid rgba(109, 255, 166, 0.45);
+  }
+  .v-grid input[type='range']::-webkit-slider-thumb,
+  .v-radio input[type='range']::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 30px;
+    height: 30px;
+    margin-top: -12px;
+    border-radius: 50%;
+    background: var(--green);
+    border: 2px solid #eafff2;
+    box-shadow: 0 0 10px rgba(109, 255, 166, 0.5);
+  }
+  .v-grid input[type='range']::-moz-range-track,
+  .v-radio input[type='range']::-moz-range-track {
+    height: 8px;
+    border-radius: 4px;
+    background: rgba(109, 255, 166, 0.28);
+  }
+  .v-grid input[type='range']::-moz-range-thumb,
+  .v-radio input[type='range']::-moz-range-thumb {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--green);
+    border: 2px solid #eafff2;
+  }
+  .v-radio {
+    grid-template-columns: 46px 1fr 52px;
+  }
+}

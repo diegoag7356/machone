@@ -34,7 +34,7 @@ const TEMPLATE = `
     <label class="v-pick">Avión <select id="v-plane"></select></label>
     <label class="v-pick">Mundo <select id="v-world"></select></label>
   </div>
-  <div id="visor-stage"><canvas id="visor-canvas"></canvas></div>
+  <div id="visor-stage"><canvas id="visor-canvas"></canvas><div id="v-cross" class="hidden" aria-hidden="true"></div></div>
   <div id="visor-panel">
     <div id="v-plane-panel">
       <div class="v-row">
@@ -183,6 +183,7 @@ export async function initVisor() {
     document.querySelectorAll('.v-tab').forEach((t) => t.classList.toggle('active', t.dataset.mode === state.mode));
     $('v-plane-panel').classList.toggle('hidden', state.mode !== 'plane');
     $('v-world-panel').classList.toggle('hidden', state.mode !== 'world');
+    $('v-cross').classList.toggle('hidden', state.mode !== 'world');
     scene.setMode(state.mode);
   }
 
