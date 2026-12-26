@@ -95,7 +95,7 @@ input {
   .modal {
     padding: 18px;
   }
-  /* Resumen de partida compacto en móvil: cabe entero en horizontal y los botones quedan a la vista */
+  /* Resumen de partida compacto en móvil: los botones quedan a la vista */
   #results-overlay .modal {
     padding: 10px 12px;
   }
@@ -265,5 +265,59 @@ input {
   }
   .modal-actions {
     margin-top: 10px;
+  }
+  /* Resumen de partida en móvil en horizontal (poca altura): compacto y con los botones a la vista */
+  #results-overlay .modal {
+    padding: 8px 12px;
+  }
+  #results-overlay #res-title {
+    font-size: 28px;
+    margin: 1px 0;
+  }
+  #results-overlay #res-sub {
+    margin-bottom: 4px;
+    font-size: 11.5px;
+    line-height: 1.2;
+  }
+  #results-overlay .res-stats {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+  }
+  #results-overlay .res-stat {
+    padding: 4px 6px;
+  }
+  #results-overlay .res-stat span {
+    font-size: 8.5px;
+    letter-spacing: 0.06em;
+  }
+  #results-overlay .res-stat b {
+    font-size: 18px;
+    line-height: 1.05;
+  }
+  #results-overlay .res-stat:last-child b {
+    font-size: 11.5px;
+    line-height: 1.1;
+  }
+  #results-overlay .res-table {
+    margin-top: 4px;
+  }
+  #results-overlay .res-row {
+    grid-template-columns: 20px 1fr auto auto;
+    gap: 6px;
+    padding: 2px 8px;
+    font-size: 11.5px;
+  }
+  #results-overlay .res-row.head {
+    font-size: 9px;
+    letter-spacing: 0.05em;
+  }
+  #results-overlay .modal-actions {
+    margin-top: 6px;
+    gap: 6px;
+  }
+  #results-overlay .modal-actions .btn {
+    min-height: 34px;
+    padding: 5px 10px;
+    font-size: 13px;
   }
 }
