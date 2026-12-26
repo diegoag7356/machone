@@ -11,6 +11,7 @@ import { glowTexture } from '../world/textures.js';
 import { formatClock } from '../core/format.js';
 import { computeShake, shakeOffsets, vaporIntensity, engineDamage, sprayIntensity } from './immersion.js';
 import { restMethods } from './session-rest.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _v1 = new THREE.Vector3();
@@ -138,42 +139,60 @@ export class Session {
 
   buildGates() {
     if (!this.config.gates) return;
-    const defs = liftGates(buildCourse(courseKey(this.world), this.config.gates, this.config.seed || 1), (x, z) => this.world.groundY(x, z));
+    const custom = Array.isArray(this.config.gateDefs) && this.config.gateDefs.length > 0;
+    const defs = custom
+      ? this.config.gateDefs.map((d) => ({ pos: [...d.pos], dir: [...d.dir], radio: d.radio }))
+      : liftGates(buildCourse(courseKey(this.world), this.config.gates, this.config.seed || 1), (x, z) => this.world.groundY(x, z));
     this.gateDefs = defs;
-    const torusGeo = new THREE.TorusGeometry(27, 1.5, 8, 30);
-    const torusFin = new THREE.TorusGeometry(29, 2.0, 8, 30);
+    // Geometrías fusionadas por radio (aro + postes + lámparas en un solo mesh) y cacheadas por sesión.
+    const geoCache = new Map();
+    const gateGeo = (radius, isFinish) => {
+      const key = `${radius.toFixed(2)}:${isFinish ? 1 : 0}`;
+      if (geoCache.has(key)) return geoCache.get(key);
+      const parts = [new THREE.TorusGeometry(radius, isFinish ? 2.0 : 1.5, 8, 32).toNonIndexed()];
+      for (const sx of [-1, 1]) {
+        const post = new THREE.CylinderGeometry(0.9, 0.9, 14, 6).toNonIndexed();
+        post.translate(sx * (radius + 2), 0, 0);
+        parts.push(post);
+        const lamp = new THREE.SphereGeometry(2.2, 8, 6).toNonIndexed();
+        lamp.translate(sx * (radius + 2), 0, 0);
+        parts.push(lamp);
+      }
+      const merged = mergeGeometries(parts, false) || parts[0];
+      for (const p of parts) if (p !== merged) p.dispose();
+      geoCache.set(key, merged);
+      return merged;
+    };
+    const beaconMatFin = new THREE.MeshBasicMaterial({ color: 0x9dffc4, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff7a4a, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
     defs.forEach((d, i) => {
       const isFinish = i === defs.length - 1;
+      const baseRadius = Number.isFinite(d.radio) ? d.radio : isFinish ? 32 : 28;
+      const radius = isFinish ? Math.max(16, baseRadius) : Math.max(8, baseRadius);
       const g = new THREE.Group();
       const mat = new THREE.MeshBasicMaterial({ color: isFinish ? 0x6dffa6 : 0xff5a2a, toneMapped: true });
-      const ring = new THREE.Mesh(isFinish ? torusFin : torusGeo, mat);
+      const ring = new THREE.Mesh(gateGeo(radius, isFinish), mat);
       g.add(ring);
-      // postes de luz
-      const postMat = new THREE.MeshBasicMaterial({ color: isFinish ? 0xbfffd9 : 0xff8a5a });
-      for (const sx of [-1, 1]) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 14, 6), postMat);
-        post.position.set(sx * 30, 0, 0);
-        g.add(post);
-        const lamp = new THREE.Mesh(new THREE.SphereGeometry(2.4, 8, 6), postMat);
-        lamp.position.set(sx * 30, 0, 0);
-        g.add(lamp);
-      }
-      // 4 balizas
-      const beaconMat = new THREE.SpriteMaterial({ map: glowTexture(), color: isFinish ? 0x9dffc4 : 0xff7a4a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+      // 4 balizas fusionadas en un solo mesh (material compartido, sin sprites)
+      const bParts = [];
       for (let k = 0; k < 4; k++) {
         const a = (k * Math.PI) / 2 + Math.PI / 4;
-        const b = new THREE.Sprite(beaconMat);
-        b.position.set(Math.cos(a) * 27, Math.sin(a) * 27, 0);
-        b.scale.set(11, 11, 1);
-        g.add(b);
+        const s = new THREE.SphereGeometry(2.6, 6, 4).toNonIndexed();
+        s.translate(Math.cos(a) * radius, Math.sin(a) * radius, 0);
+        bParts.push(s);
       }
+      const beaconGeo = mergeGeometries(bParts, false) || bParts[0];
+      for (const p of bParts) if (p !== beaconGeo) p.dispose();
+      const beacons = new THREE.Mesh(beaconGeo, isFinish ? beaconMatFin : beaconMat);
+      beacons.renderOrder = 2;
+      g.add(beacons);
       const pos = new THREE.Vector3(...d.pos);
       const dir = new THREE.Vector3(...d.dir).normalize();
       const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
       g.position.copy(pos);
       g.quaternion.copy(q);
       this.group.add(g);
-      this.gates.push({ pos, dir, radius: isFinish ? 32 : 28, mesh: g, mat, ring, isFinish, def: d });
+      this.gates.push({ pos, dir, radius, mesh: g, mat, ring, isFinish, def: d });
     });
   }
 
