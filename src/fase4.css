@@ -29,3 +29,90 @@
 }
 .custom-circuit #race-custom-start { margin-top: 6px; }
 .custom-circuit #race-custom-start:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* Fase 5: controles táctiles legibles sobre cielo/mar y opción de tamaño */
+#touch .tbtn {
+  background: rgba(4, 18, 30, 0.82);
+  border-width: 2px;
+  color: #f2fff8;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 8, 14, 0.9);
+  box-shadow: 0 2px 10px rgba(0, 10, 18, 0.45), inset 0 0 0 1px rgba(4, 16, 27, 0.5);
+}
+#touch .tbtn.fire {
+  background: radial-gradient(circle, rgba(226, 84, 48, 0.92), rgba(104, 28, 16, 0.9));
+  border-color: rgba(255, 170, 130, 0.95);
+  color: #fff6f0;
+}
+#touch .tbtn.ab {
+  border-color: rgba(255, 160, 110, 0.95);
+  color: #ffe2d0;
+}
+#touch .tbtn.misil {
+  border-color: rgba(255, 205, 100, 0.95);
+  color: #fff0c8;
+}
+#touch .tbtn.flare,
+#touch .tbtn.view {
+  border-color: rgba(140, 255, 195, 0.75);
+}
+#touch .stick {
+  background: radial-gradient(circle, rgba(6, 26, 40, 0.62), rgba(6, 26, 40, 0.36));
+  border: 2px solid rgba(150, 255, 200, 0.7);
+  box-shadow: 0 2px 12px rgba(0, 10, 18, 0.4);
+}
+#touch .stick-knob {
+  box-shadow: 0 0 18px rgba(109, 255, 166, 0.6), 0 2px 8px rgba(0, 10, 18, 0.5);
+}
+
+/* Tamaño grande: objetivos más cómodos sin pisarse entre ellos */
+#touch.touch-grande .tbtn {
+  width: 66px;
+  height: 66px;
+  font-size: 16px;
+}
+#touch.touch-grande .tbtn.fire {
+  width: 92px;
+  height: 92px;
+  font-size: 22px;
+}
+#touch.touch-grande .stick {
+  width: 150px;
+  height: 150px;
+}
+#touch.touch-grande .stick-knob {
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+}
+
+/* Móvil estrecho en vertical: el joystick y los botones no se pisan */
+@media (max-width: 430px) and (orientation: portrait) {
+  .stick {
+    left: max(12px, env(safe-area-inset-left));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    width: 118px;
+    height: 118px;
+  }
+  .tbtns {
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+  #touch.touch-grande .stick {
+    width: 132px;
+    height: 132px;
+  }
+}
+
+/* Horizontal bajo (iPhone tumbado): joystick y botones lejos del notch */
+@media (max-height: 430px) and (orientation: landscape) and (pointer: coarse) {
+  .stick {
+    left: max(20px, calc(env(safe-area-inset-left) + 10px));
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .tbtns {
+    right: max(20px, calc(env(safe-area-inset-right) + 10px));
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+}

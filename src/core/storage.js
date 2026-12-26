@@ -9,6 +9,7 @@ const DEFAULTS = {
   sensitivity: 1,
   invertY: false,
   showFps: false, // contador de FPS (oculto por defecto)
+  controlsSize: 'normal', // normal | grande (botones táctiles)
   progress: {}, // misión -> { done, best }
   records: {}, // circuito -> mejor tiempo
   seenHelp: false,
