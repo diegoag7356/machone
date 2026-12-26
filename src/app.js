@@ -398,6 +398,16 @@ function renderOptions() {
     fpsBtn.textContent = s.showFps ? 'SÍ' : 'NO';
     fpsBtn.classList.toggle('off', !s.showFps);
   }
+  const tsBtn = $('opt-touch-size');
+  if (tsBtn) {
+    tsBtn.textContent = s.controlsSize === 'grande' ? 'GRANDE' : 'NORMAL';
+    tsBtn.classList.toggle('on', s.controlsSize === 'grande');
+  }
+}
+
+function applyControlSize() {
+  const t = $('touch');
+  if (t) t.classList.toggle('touch-grande', getSettings().controlsSize === 'grande');
 }
 
 function syncFpsHud() {
@@ -988,6 +998,13 @@ function bindUI() {
     renderOptions();
     syncFpsHud();
   });
+  $('opt-touch-size').addEventListener('click', () => {
+    const s = getSettings();
+    setSettings({ controlsSize: s.controlsSize === 'grande' ? 'normal' : 'grande' });
+    app.audio.uiClick();
+    renderOptions();
+    applyControlSize();
+  });
 
   // Online
   $('online-mode').addEventListener('click', () => {});
@@ -1104,6 +1121,7 @@ export async function init() {
   app.ui.online.plane = getSettings().plane;
   app.input.sensitivity = getSettings().sensitivity;
   app.input.invertY = getSettings().invertY;
+  applyControlSize();
   setLoading(100, 'Listo para despegar');
   $('load-tip').textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
   await nextFrame();
