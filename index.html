@@ -22,6 +22,7 @@
     <div id="app" class="hidden">
       <canvas id="game"></canvas>
       <canvas id="hud"></canvas>
+      <div id="fps" class="hidden">— FPS</div>
       <div id="fade" aria-hidden="true"></div>
 
       <button id="btn-pause" class="icon-btn hidden" aria-label="Pausa">II</button>
@@ -175,6 +176,13 @@
               </div>
             </div>
           </div>
+          <div class="opt-block custom-circuit">
+            <h3>Circuito propio (JSON del visor)</h3>
+            <div class="chips" id="race-custom-list"></div>
+            <label class="btn small file-btn">CARGAR JSON…<input id="race-custom-file" type="file" accept="application/json,.json" hidden /></label>
+            <p class="opt-desc" id="race-custom-desc">Carga un JSON exportado en /visor o elige un circuito del repositorio.</p>
+            <button class="btn primary" id="race-custom-start" disabled>JUGAR CIRCUITO PROPIO →</button>
+          </div>
           <div class="launch-row">
             <div class="launch-info" id="race-info"></div>
             <button class="btn primary big" id="race-start">A PISTA →</button>
@@ -224,6 +232,7 @@
             <div class="field"><span>Calidad gráfica</span><div class="chips" id="opt-quality"></div></div>
             <div class="field"><span>Sensibilidad del ratón / táctil <b id="opt-sens-val">1.0</b></span><input id="opt-sens" type="range" min="0.4" max="2.2" step="0.1" /></div>
             <div class="field"><span>Invertir arriba/abajo</span><button class="toggle" id="opt-invert">NO</button></div>
+            <div class="field"><span>Mostrar contador de FPS</span><button class="toggle" id="opt-fps">NO</button></div>
           </div>
           <div class="help-card">
             <h3>CONTROLES</h3>
