@@ -226,9 +226,14 @@ export function createCockpit() {
     liveLights[key] = mat;
     lightMeshes.push(l);
   }
+  // Pilotos fijos: color ya mezclado con el panel (opacos y con material compartido por color → se fusionan)
+  const annMats = [0xffc247, 0x6dffa6, 0x8fb6ff, 0xff8a4a].map((c) => {
+    const col = new THREE.Color(c).multiplyScalar(0.4).add(new THREE.Color(0x343d46).multiplyScalar(0.6));
+    return new THREE.MeshBasicMaterial({ color: col, toneMapped: false });
+  });
   for (let i = 0; i < 4; i++) {
     for (const sx of [-1, 1]) {
-      const l = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.016, 0.012), new THREE.MeshBasicMaterial({ color: [0xffc247, 0x6dffa6, 0x8fb6ff, 0xff8a4a][i], toneMapped: false, transparent: true, opacity: 0.4 }));
+      const l = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.016, 0.012), annMats[i]);
       l.position.set(sx * 0.72, 0.2 - i * 0.05, 0.006);
       dash.add(l);
     }
@@ -533,16 +538,19 @@ export function createCockpit() {
     // Luces de aviso vivas
     const t = h.time || 0;
     const blink = Math.sin(t * 12) > 0;
-    liveLights.master.opacity = (h.hpFrac != null && h.hpFrac < 0.35 && blink) || h.stalled ? 1 : 0.18;
-    liveLights.ab.opacity = h.ab ? 1 : 0.15;
-    liveLights.lock.opacity = h.locked ? 1 : 0.15;
-    liveLights.missile.opacity = h.incoming ? (blink ? 1 : 0.2) : 0.12;
-    liveLights.stall.opacity = h.stalled ? (blink ? 1 : 0.25) : 0.14;
-    liveLights.gear.opacity = h.phase === 'launch' ? 1 : 0.14;
+    liveLights.master.opacity = (h.hpFrac != null && h.hpFrac < 0.35 && blink) || h.stalled ? 1 : 0;
+    liveLights.ab.opacity = h.ab ? 1 : 0;
+    liveLights.lock.opacity = h.locked ? 1 : 0;
+    liveLights.missile.opacity = h.incoming ? (blink ? 1 : 0.2) : 0;
+    liveLights.stall.opacity = h.stalled ? (blink ? 1 : 0.25) : 0;
+    liveLights.gear.opacity = h.phase === 'launch' ? 1 : 0;
+    // las luces apagadas no se dibujan (menos draw calls en cabina)
+    for (const l of lightMeshes) l.visible = l.material.opacity > 0.01;
     // El proyector del HUD brilla más con postquemador
     projGlass.material.opacity = h.ab ? 0.5 : 0.28;
     // Fogonazo del cristal al derribar y tira de luces del panel con latido suave
     flashMat.opacity = (h.killFlash || 0) * 0.5;
+    killFlashPlane.visible = flashMat.opacity > 0.01;
     const pulse = 0.84 + 0.16 * Math.sin(t * 5.2 + (h.ab ? 2.3 : 0));
     stripMat.color.setRGB(0.43 * pulse, pulse, 0.65 * pulse);
     fill.intensity = 0.62 + (h.hpFrac != null && h.hpFrac < 0.35 ? (blink ? 0.18 : 0) : 0);
