@@ -234,6 +234,7 @@
             <div class="field"><span>Invertir arriba/abajo</span><button class="toggle" id="opt-invert">NO</button></div>
             <div class="field"><span>Mostrar contador de FPS</span><button class="toggle" id="opt-fps">NO</button></div>
             <div class="field"><span>Tamaño de controles táctiles</span><button class="toggle" id="opt-touch-size">NORMAL</button></div>
+            <div class="field"><span>Ayuda de controles táctiles</span><button class="toggle" id="opt-touch-help">VER</button></div>
           </div>
           <div class="help-card">
             <h3>CONTROLES</h3>
@@ -338,6 +339,23 @@
           </div>
         </div>
       </section>
+
+      <!-- AYUDA TÁCTIL (primera partida en móvil) -->
+      <div class="overlay hidden" id="touch-help-overlay">
+        <div class="modal touch-help">
+          <span class="modal-kicker">CÓMO SE JUEGA EN EL MÓVIL</span>
+          <h2>CONTROLES TÁCTILES</h2>
+          <ul class="touch-help-list">
+            <li><b>GIRAR:</b> arrastra el joystick de la izquierda. Arriba sube el morro; a los lados inclinas el avión.</li>
+            <li><b>ACELERAR:</b> mantén pulsado POSTQ. para el postquemador.</li>
+            <li><b>DISPARAR:</b> mantén FUEGO para el cañón y pulsa MISIL cuando suene el fijado. BENG. suelta bengalas.</li>
+          </ul>
+          <p class="touch-help-note">Puedes cambiar entre cabina y persecución con VISTA. Esta ayuda se puede volver a ver en Opciones.</p>
+          <div class="modal-actions">
+            <button class="btn primary" id="touch-help-close">ENTENDIDO</button>
+          </div>
+        </div>
+      </div>
 
       <!-- PAUSA -->
       <div class="overlay hidden" id="pause-overlay">
