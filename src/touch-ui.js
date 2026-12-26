@@ -103,8 +103,10 @@ export function setupTouch(app, $) {
   // Se guarda como quality 'baja' + saverMode true; la app aplica la calidad en vivo con su propio chip Baja.
   const qCont = $('opt-quality');
   if (qCont) {
+    let picking = false;
     // Al pulsar otro chip (Auto/Alta/Media/Baja) se apaga el modo ahorro antes de que la app aplique la calidad.
     qCont.addEventListener('click', (e) => {
+      if (picking) return;
       const b = e.target.closest && e.target.closest('.chip');
       if (!b || b.dataset.v === 'ahorro') return;
       if (getSettings().saverMode) setSettings({ saverMode: false });
@@ -125,7 +127,9 @@ export function setupTouch(app, $) {
           app.audio.uiClick();
           setSettings({ saverMode: true });
           // El chip Baja de la app guarda quality 'baja' y aplica la calidad en vivo (con saverMode activo da ahorro).
+          picking = true;
           qCont.querySelector('.chip[data-v="baja"]')?.click();
+          picking = false;
           syncChips();
         });
         base.after(mine);
