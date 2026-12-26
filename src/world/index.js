@@ -1,9 +1,6 @@
 // Fábrica de escenarios con caché y parámetros de calidad.
+// Fase 7: solo Japon viaja en el paquete inicial; el resto de escenarios se descargan al pedirlos.
 import { createJapan } from './japan.js';
-import { createNYC } from './nyc.js';
-import { createCanyon } from './canyon.js';
-import { createStorm } from './storm.js';
-import { createHarpia, loadHarpiaBytes, getHarpiaBytes as _getHarpiaBytes } from './harpia.js';
 
 export const WORLD_META = {
   japon: { name: 'Japón', subtitle: 'Monte Fuji · Tokio', desc: 'Atardecer sobre la bahía, Tokio y el Fuji.' },
@@ -23,27 +20,65 @@ export function qualityParams(tier) {
   return { tier, terrainSeg: 56, cityScale: 0.3, cloudCount: 8, oceanSeg: 24, shadows: false, bloom: false, pixelRatio: 0.85, foliage: 0.25, quality: 0 };
 }
 
-export async function preloadWorlds() {
-  try { await loadHarpiaBytes(); } catch (e) { console.warn('[harpia]', e?.message || e); }
+const loaders = {
+  nyc: () => import('./nyc.js').then((mod) => (q) => mod.createNYC(q, false)),
+  'nyc-noche': () => import('./nyc.js').then((mod) => (q) => mod.createNYC(q, true)),
+  canon: () => import('./canyon.js').then((mod) => (q) => mod.createCanyon(q)),
+  tormenta: () => import('./storm.js').then((mod) => (q) => mod.createStorm(q)),
+  harpia: () => import('./harpia.js').then((mod) => (q) => mod.createHarpia(q, mod.getHarpiaBytes())),
+};
+const creators = new Map();
+
+function normKey(key) {
+  return /^(japon|nyc|nyc-noche|canon|tormenta|harpia)$/.test(key) ? key : 'japon';
 }
 
-export function getHarpiaBytes() {
-  return _getHarpiaBytes();
+export async function preloadWorlds() {
+  try {
+    const mod = await import('./harpia.js');
+    await mod.loadHarpiaBytes();
+  } catch (e) {
+    console.warn('[harpia]', e?.message || e);
+  }
 }
 
 export function getWorld(key, q) {
-  const m = /^(japon|nyc|nyc-noche|canon|tormenta|harpia)$/.exec(key) ? key : 'japon';
+  const m = normKey(key);
   const cacheKey = `${m}:${q.tier}`;
   if (cache.has(cacheKey)) return cache.get(cacheKey);
-  let world;
-  if (m === 'japon') world = createJapan(q);
-  else if (m === 'nyc') world = createNYC(q, false);
-  else if (m === 'nyc-noche') world = createNYC(q, true);
-  else if (m === 'canon') world = createCanyon(q);
-  else if (m === 'harpia') world = createHarpia(q, _getHarpiaBytes());
-  else world = createStorm(q);
+  if (!creators.has(m)) throw new Error(`mundo no cargado: ${m}`);
+  const world = creators.get(m)(q);
   cache.set(cacheKey, world);
   return world;
+}
+
+/** Igual que getWorld pero descarga el escenario si hace falta (Japon ya va en el paquete inicial). */
+export async function getWorldAsync(key, q) {
+  const m = normKey(key);
+  const cacheKey = `${m}:${q.tier}`;
+  if (cache.has(cacheKey)) return cache.get(cacheKey);
+  if (!creators.has(m)) {
+    if (m === 'japon') creators.set(m, () => createJapan);
+    else if (m === 'harpia') {
+      await moduleHarpiaLoaded();
+      const mod = await import('./harpia.js');
+      creators.set(m, (qq) => mod.createHarpia(qq, harpiaBytesCache || mod.getHarpiaBytes()));
+    } else creators.set(m, await loaders[m]());
+  }
+  return getWorld(m, q);
+}
+
+let harpiaBytesCache = null;
+export function getHarpiaBytes() {
+  return harpiaBytesCache;
+}
+
+async function moduleHarpiaLoaded() {
+  try {
+    const mod = await import('./harpia.js');
+    await mod.loadHarpiaBytes();
+    harpiaBytesCache = mod.getHarpiaBytes();
+  } catch (e) { console.warn('[harpia]', e?.message || e); }
 }
 
 export function clearWorldCache() {

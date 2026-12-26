@@ -1,6 +1,6 @@
 // Escena de fondo para los menús: el caza elegido volando con cámara orbitando.
 import * as THREE from 'three';
-import { getWorld } from '../world/index.js';
+import { getWorld, getWorldAsync } from '../world/index.js';
 import { buildJet } from './jetmodel.js';
 import { getAircraft } from './aircraft.js';
 
@@ -17,10 +17,29 @@ export class Showcase {
 
   show(mapKey, planeId, q) {
     if (this.mapKey === mapKey && this.planeId === planeId && this.world) return;
+    let world = null;
+    try {
+      world = getWorld(mapKey, q);
+    } catch {
+      // Escenario aún no descargado (NYC, cañón, tormenta, Harpia): se pide y se muestra al llegar.
+      const token = `${mapKey}:${planeId}:${q.tier}`;
+      this._pending = token;
+      getWorldAsync(mapKey, q)
+        .then(() => {
+          if (this._pending !== token) return;
+          this._pending = null;
+          this.mapKey = null;
+          this.planeId = null;
+          this.show(mapKey, planeId, q);
+        })
+        .catch(() => {});
+      return;
+    }
+    this._pending = null;
     this._removeJet();
     this.mapKey = mapKey;
     this.planeId = planeId;
-    this.world = getWorld(mapKey, q);
+    this.world = world;
     this.view.setWorld(this.world, q);
     const def = getAircraft(planeId);
     this.jet = buildJet(def, { enemy: false, roundel: def.visual.roundel === 'none' ? 'mx' : null });

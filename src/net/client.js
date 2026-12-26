@@ -1,19 +1,23 @@
 // Cliente de Supabase Realtime (solo canales públicos de Broadcast + Presence).
-import { createClient } from '@supabase/supabase-js';
-
+// Fase 7: la librería se descarga solo cuando se entra al online (no en la primera carga).
 const URL = import.meta.env.VITE_SUPABASE_URL;
 const KEY = import.meta.env.VITE_SUPABASE_KEY;
 
 export const hasOnlineConfig = Boolean(URL && KEY);
 
 let client = null;
-export function getSupabase() {
+let libPromise = null;
+export async function getSupabase() {
   if (!hasOnlineConfig) return null;
   if (!client) {
-    client = createClient(URL, KEY, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-      realtime: { params: { eventsPerSecond: 30 } },
-    });
+    if (!libPromise) libPromise = import('@supabase/supabase-js');
+    const { createClient } = await libPromise;
+    if (!client) {
+      client = createClient(URL, KEY, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+        realtime: { params: { eventsPerSecond: 30 } },
+      });
+    }
   }
   return client;
 }
