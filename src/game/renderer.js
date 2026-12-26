@@ -104,7 +104,7 @@ export class ViewRenderer {
     this.renderer.setPixelRatio(this._basePixelRatio(q));
     // En calidad baja (sin bloom) se levanta un poco la exposición para que el metal no quede plano.
     const flat = q.tier === 'baja' || !q.bloom;
-    this.renderer.toneMappingExposure = (world.exposure || 1) * (flat ? 1.1 : 1);
+    this.renderer.toneMappingExposure = (world.exposure || 1) * (flat ? 1.06 : 1);
     // Tras una degradada automática hay que volver a activar sombras y bloom al empezar partida.
     this.renderer.shadowMap.enabled = !!q.shadows && world.shadows !== false;
     if (world.sun) world.sun.castShadow = !!(q.shadows && world.shadows !== false);
@@ -114,7 +114,7 @@ export class ViewRenderer {
       const env = getSkyEnv(world.sky);
       if (env) {
         world.scene.environment = env;
-        world.scene.environmentIntensity = flat ? (world.night ? 0.75 : 1.15) : world.night ? 0.55 : 0.85;
+        world.scene.environmentIntensity = flat ? (world.night ? 0.75 : 1.05) : world.night ? 0.55 : 0.85;
       }
     } catch {
       /* sin entorno: el juego sigue igual */
@@ -122,7 +122,7 @@ export class ViewRenderer {
     // Luz de relleno barata (sin sombras) para que la silueta del avión se lea contra el cielo
     // cuando no hay bloom ni sombras (calidad baja o degradada).
     if (!this.fillLight) {
-      this.fillLight = new THREE.DirectionalLight(0xbfd8ff, 0);
+      this.fillLight = new THREE.DirectionalLight(0xffd2a8, 0);
       this.fillLight.position.set(-0.4, 0.55, 0.75);
     }
     if (this.fillLight.parent !== world.scene) {
@@ -190,10 +190,10 @@ export class ViewRenderer {
     this.composer = composer;
   }
 
-  /** Reduce carga en cliente (calidad automática): baja resolución y luego bloom/sombras. */
+  /** Reduce carga en cliente (calidad automática): baja resolución y luego bloom/sombras. Devuelve si aplicó el paso. */
   degrade(step) {
     // Margen de calentamiento: no se degrada en los primeros segundos de partida.
-    if (typeof performance !== 'undefined' && performance.now() - (this._worldAt || 0) < 3800) return;
+    if (typeof performance !== 'undefined' && performance.now() - (this._worldAt || 0) < 3800) return false;
     if (step === 1) {
       this.runtimeScale = 0.8;
       this.renderer.setPixelRatio(this._basePixelRatio(this.quality) * this.runtimeScale);
@@ -212,6 +212,7 @@ export class ViewRenderer {
       this.renderer.setPixelRatio(this._basePixelRatio(this.quality) * this.runtimeScale);
       if (this.composer) this.composer.setPixelRatio(this.renderer.getPixelRatio());
     }
+    return true;
   }
 
   setSize(w, h) {

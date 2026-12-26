@@ -95,6 +95,41 @@ input {
   .modal {
     padding: 18px;
   }
+  /* Resumen de partida legible en móvil: rejilla de 2 columnas y botones grandes */
+  .res-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .res-stat {
+    padding: 8px 10px;
+  }
+  .res-stat span {
+    font-size: 10.5px;
+    letter-spacing: 0.12em;
+  }
+  .res-stat b {
+    font-size: 26px;
+  }
+  .res-table {
+    margin-top: 8px;
+  }
+  .res-row {
+    grid-template-columns: 26px 1fr auto auto;
+    gap: 6px;
+    padding: 7px 8px;
+    font-size: 13px;
+  }
+  .res-row.head {
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+  }
+  #results-overlay .modal-actions {
+    gap: 8px;
+  }
+  #results-overlay .modal-actions .btn {
+    flex: 1 1 100%;
+    min-height: 46px;
+  }
 }
 
 /* Móvil en horizontal (poca altura): menú y paneles compactos para que todo quepa sin recortes */
