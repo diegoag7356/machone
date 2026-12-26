@@ -13,13 +13,13 @@ function makeTile(worldKey) {
   const X = (x) => (x + 4500) * S;
   const Y = (z) => (z + 4500) * S;
   if (worldKey === 'harpia') {
-    // mapa táctico: isla 100x100 a escala 8 centrada en 0,0 (800x800 de escena)
+    // mapa táctico: isla 200x200 a escala 8 centrada en 0,0 (1600x1600 de escena)
     ctx.fillStyle = '#143c5c';
     ctx.fillRect(0, 0, 512, 512);
     const tile = getHarpiaTile();
     if (tile) {
-      const sx = (800 / 9000) * 512;
-      ctx.drawImage(tile, X(-400), Y(-400), sx, sx);
+      const sx = (1600 / 9000) * 512;
+      ctx.drawImage(tile, X(-800), Y(-800), sx, sx);
     }
     ctx.strokeStyle = 'rgba(109,255,166,0.25)';
     ctx.lineWidth = 4;
@@ -160,18 +160,18 @@ function getHarpiaTile() {
   _harpiaTile = false;
   try {
     const bytes = window.__machone && window.__machone.harpiaBytes;
-    if (!bytes || bytes.length !== 257 * 257) return _harpiaTile;
+    if (!bytes || bytes.length !== 513 * 513) return _harpiaTile;
     const c = document.createElement('canvas');
-    c.width = 257; c.height = 257;
+    c.width = 513; c.height = 513;
     const g = c.getContext('2d');
-    const img = g.createImageData(257, 257);
-    for (let i = 0; i < 257 * 257; i++) {
-      const h = (bytes[i] / 255) * 22;
+    const img = g.createImageData(513, 513);
+    for (let i = 0; i < 513 * 513; i++) {
+      const h = (bytes[i] / 255) * 44;
       let r, gg, b;
-      if (h < 0.9) { r = 190; gg = 170; b = 128; }
-      else if (h < 2.2) { r = 168; gg = 148; b = 107; }
-      else if (h > 18.5) { r = 237; gg = 240; b = 245; }
-      else if (h > 7.5) { r = 87; gg = 115; b = 74; }
+      if (h < 0.9 * 2) { r = 190; gg = 170; b = 128; }
+      else if (h < 2.2 * 2) { r = 168; gg = 148; b = 107; }
+      else if (h > 18.5 * 2) { r = 237; gg = 240; b = 245; }
+      else if (h > 7.5 * 2) { r = 87; gg = 115; b = 74; }
       else { r = 76; gg = 122; b = 59; }
       img.data[i * 4] = r; img.data[i * 4 + 1] = gg; img.data[i * 4 + 2] = b; img.data[i * 4 + 3] = 255;
     }

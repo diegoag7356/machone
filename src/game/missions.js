@@ -5,7 +5,7 @@ export const SKILLS = [
   { v: 0.35, l: 'Fácil', d: 'Bots lentos y con poca puntería. Ideal para coger el truco.' },
   { v: 0.55, l: 'Normal', d: 'Pelean, esquivan y disparan misiles de vez en cuando.' },
   { v: 0.78, l: 'Difícil', d: 'Giran fuerte, lanzan misiles a menudo y aciertan bastante.' },
-  { v: 1.0, l: 'Élite', d: 'Lo dan todo: no te despistes o te derriban en dos pasadas.' },
+  { v: 1.0, l: 'Élite', d: 'Lo dan todo, no te despistes o te derriban en dos pasadas.' },
 ];
 
 export const QUICK_MAPS = ['japon', 'nyc', 'nyc-noche', 'tormenta', 'harpia'];
@@ -15,7 +15,7 @@ export const TRACKS = [
   { id: 'nyc', name: 'Nueva York', map: 'nyc', gates: 8, racers: 3, desc: 'Circuito entre rascacielos, por encima de One WTC y los puentes.' },
   { id: 'nyc-noche', name: 'Nueva York de noche', map: 'nyc-noche', gates: 8, racers: 3, desc: 'El mismo skyline, pero con las luces encendidas. Precioso y traicionero.' },
   { id: 'canon', name: 'Cañón Rojo', map: 'canon', gates: 9, racers: 3, desc: 'Puertas dentro del cañón, entre paredes de roca y a ras del río. Ojo con las alas.' },
-  { id: 'harpia', name: 'Harpia Voronoi', map: 'harpia', gates: 8, racers: 3, desc: 'Circuito sobre la isla de 100×100 con 257×257 alturas: arena, laderas verdes, roca y nieve.' },
+  { id: 'harpia', name: 'Harpia Voronoi', map: 'harpia', gates: 8, racers: 3, desc: 'Circuito sobre la isla de 200×200 con 513×513 alturas: arena, laderas verdes, roca y nieve.' },
 ];
 
 export const TYPE_LABEL = {
