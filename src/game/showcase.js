@@ -44,9 +44,9 @@ export class Showcase {
     const def = getAircraft(planeId);
     this.jet = buildJet(def, { enemy: false, roundel: def.visual.roundel === 'none' ? 'mx' : null });
     this.jet.setAB(mapKey === 'nyc-noche' || mapKey === 'tormenta' ? 0.35 : 0.12);
-    // Harpia: el jet sobre la isla (escala x8) a altura de mira
+    // Harpia: el jet sobre la isla (escala x8) a altura de mira (picos nuevos hasta 352 m)
     this.basePos.set(-150, 1215, 760);
-    if (mapKey === 'harpia') this.basePos.set(-250, 420, 380);
+    if (mapKey === 'harpia') this.basePos.set(-250, 540, 380);
     this.jet.group.position.copy(this.basePos);
     this.world.scene.add(this.jet.group);
     this.t = 0;

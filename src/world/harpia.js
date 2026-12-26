@@ -1,18 +1,24 @@
-// Mundo Harpia Voronoi 257: heightmap real 257x257 servido como bytes 0..255.
+// Mundo Harpia Voronoi 513: heightmap real 513x513 servido como bytes 0..255.
+// El centro 257x257 es el terreno original; el resto es la ampliacion (2x lado,
+// 4x superficie). La altura maxima pasa de 22 a 44 unidades de heightmap: las
+// mismas formas, el doble de altas (pico maximo 44*8 = 352 m).
 import * as THREE from 'three';
 import { createSky } from './sky.js';
 import { createOcean } from './ocean.js';
 
-export const HARPIA_SIZE = 257;
-export const HARPIA_X0 = -50;
-export const HARPIA_X1 = 50;
-export const HARPIA_Z0 = -50;
-export const HARPIA_Z1 = 50;
-export const HARPIA_MAX_Y = 22;
-// Escala visual del mundo: el heightmap cubre 100x100 unidades de juego, pero
+export const HARPIA_SIZE = 513;
+export const HARPIA_X0 = -100;
+export const HARPIA_X1 = 100;
+export const HARPIA_Z0 = -100;
+export const HARPIA_Z1 = 100;
+export const HARPIA_MAX_Y = 44;
+// Escala de la altura original del heightmap (0..22) para mantener proporciones
+// de colores y roca al estirar en vertical.
+const VERT = HARPIA_MAX_Y / 22;
+// Escala visual del mundo: el heightmap cubre 200x200 unidades de juego, pero
 // la escena MachOne trabaja en metros (×8) para aviones, bots y puertas.
 export const SCALE = 8;
-export const HARPIA_URL = '/worlds/harpia-terrain-voronoi-257.bin';
+export const HARPIA_URL = '/worlds/harpia-terrain-voronoi-513.bin';
 
 let bytesCache = null;
 let loadPromise = null;
@@ -73,7 +79,7 @@ function makeHeightSampler(bytes) {
   const real = new Float32Array(N * N);
   for (let i = 0; i < real.length; i++) real[i] = (bytes[i] / 255) * HARPIA_MAX_Y;
   const at = (ix, iz) => real[iz * N + ix];
-  // Altura real (metros, 0..22) en coordenadas del heightmap: x,z en [-50,50].
+  // Altura real (metros, 0..44) en coordenadas del heightmap: x,z en [-100,100].
   function heightReal(x, z) {
     const fx = ((x - HARPIA_X0) / (HARPIA_X1 - HARPIA_X0)) * (N - 1);
     const fz = ((z - HARPIA_Z0) / (HARPIA_Z1 - HARPIA_Z0)) * (N - 1);
@@ -134,7 +140,7 @@ export function createHarpia(q, bytes) {
   const cols = new Float32Array(pos.count * 3);
   const heights = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
-    // posición en escena -> coordenadas del heightmap [-50,50]
+    // posición en escena -> coordenadas del heightmap [-100,100]
     const hx = pos.getX(i) / SCALE;
     const hz = pos.getZ(i) / SCALE;
     const h = sampler ? sampler.heightReal(hx, hz) : 0;
@@ -155,10 +161,10 @@ export function createHarpia(q, bytes) {
     const hx = pos.getX(i) / SCALE, hz = pos.getZ(i) / SCALE;
     const n = fbm(hx * 0.09 + noiseSeed, hz * 0.09 + noiseSeed);
     let r, g, b;
-    if (h < 1.2) { r = 0.72; g = 0.68; b = 0.52; } // arena/agua
-    else if (slope > 0.75) { r = 0.44; g = 0.42; b = 0.40; } // roca
-    else if (h > 13.5) { const t = Math.min(1, (h - 13.5) / 4); r = 0.70 + t * 0.28; g = 0.74 + t * 0.24; b = 0.80 + t * 0.20; } // nieve
-    else { const t = (h - 1.2) / 12; r = 0.24 + t * 0.22; g = 0.52 - t * 0.20; b = 0.22 + t * 0.08; } // verde
+    if (h < 1.2 * VERT) { r = 0.72; g = 0.68; b = 0.52; } // arena/agua
+    else if (slope > 0.75 * VERT) { r = 0.44; g = 0.42; b = 0.40; } // roca
+    else if (h > 13.5 * VERT) { const t = Math.min(1, (h - 13.5 * VERT) / (4 * VERT)); r = 0.70 + t * 0.28; g = 0.74 + t * 0.24; b = 0.80 + t * 0.20; } // nieve
+    else { const t = (h - 1.2 * VERT) / (12 * VERT); r = 0.24 + t * 0.22; g = 0.52 - t * 0.20; b = 0.22 + t * 0.08; } // verde
     const v = 0.88 + n * 0.24;
     cols[i * 3] = Math.min(1, r * v);
     cols[i * 3 + 1] = Math.min(1, g * v);
@@ -182,14 +188,15 @@ export function createHarpia(q, bytes) {
     key: 'harpia',
     baseKey: 'harpia',
     name: 'Harpia',
-    subtitle: 'Isla 257×257',
+    subtitle: 'Isla 513×513',
     scene,
     night: false,
     waterY: -2,
     groundY,
     getHeight: (x, z) => groundY(x, z),
     // Punto de salida en el aire sobre la isla (yaw 0 = hacia -Z).
-    spawn: { x: 0, y: 620, z: 380, yaw: 0 },
+    // 640 m: por encima del pico maximo (352 m) con margen.
+    spawn: { x: 0, y: 640, z: 380, yaw: 0 },
     carrier: null,
     carrierObj: null,
     sun,
@@ -198,7 +205,8 @@ export function createHarpia(q, bytes) {
     bloom: { strength: 0.22, radius: 0.48, threshold: 0.9 },
     // El terreno no proyecta sombra (malla grande y sombra direccional sin configurar).
     shadows: false,
-    bounds: { x: 3200, zMin: -3200, zMax: 3200 },
+    // Limites de sala: el terreno nuevo cubre x,z en [-800, 800] m (con margen para las puertas de carrera).
+    bounds: { x: 900, zMin: -900, zMax: 900 },
     update(dt, t, camera) {
       sky.group.position.copy(camera.position);
       ocean.update(t, null);

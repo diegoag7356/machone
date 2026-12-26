@@ -10,7 +10,7 @@ export const WORLD_META = {
   'nyc-noche': { name: 'Nueva York de noche', subtitle: 'Manhattan iluminado', desc: 'La ciudad que nunca duerme, vista desde el aire.' },
   canon: { name: 'Cañón Rojo', subtitle: 'Carrera entre rocas', desc: 'Paredes de roca, río y puertas de carrera.' },
   tormenta: { name: 'Tormenta', subtitle: 'Nubes y rayos', desc: 'Combate entre cumulonimbos y rayos.' },
-  harpia: { name: 'Harpia Voronoi', subtitle: 'Isla 257×257', desc: 'Isla real 257×257: arena, laderas verdes, roca y nieve.' },
+  harpia: { name: 'Harpia Voronoi', subtitle: 'Isla 513×513', desc: 'Isla real 513×513: arena, laderas verdes, roca y nieve, con picos más altos.' },
 };
 
 const cache = new Map();

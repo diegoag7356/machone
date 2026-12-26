@@ -50,7 +50,7 @@ export function buildCourse(mapKey, count = 8, seed = 1) {
     japon: { start: [-200, 1150, 520], yaw: 0, step: 720, maxX: 1900, zMin: -3200, zMax: 780, baseY: 950, ampY: 230, turn: 0.5 },
     tormenta: { start: [-250, 1250, 780], yaw: 0, step: 700, maxX: 2000, zMin: -3300, zMax: 900, baseY: 1200, ampY: 260, turn: 0.55 },
     nyc: { start: [-900, 760, 3000], yaw: 0, step: 680, maxX: 950, zMin: -3300, zMax: 3050, baseY: 760, ampY: 170, turn: 0.48 },
-    harpia: { start: [-120, 420, 520], yaw: 0, step: 520, maxX: 520, zMin: -620, zMax: 620, baseY: 420, ampY: 150, turn: 0.5 },
+    harpia: { start: [-200, 600, 620], yaw: 0, step: 560, maxX: 720, zMin: -720, zMax: 720, baseY: 600, ampY: 150, turn: 0.5 },
   }[mapKey] || { start: [0, 1100, 600], yaw: 0, step: 720, maxX: 1800, zMin: -3000, zMax: 800, baseY: 1000, ampY: 200, turn: 0.5 };
 
   let [x, y, z] = cfg.start;
