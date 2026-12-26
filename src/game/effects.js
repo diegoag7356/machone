@@ -6,6 +6,9 @@ import { glowTexture, cloudTexture, ringTexture } from '../world/textures.js';
 const rnd = (a, b) => a + Math.random() * (b - a);
 const _mid = new THREE.Vector3();
 const _dir = new THREE.Vector3();
+const _scale = new THREE.Vector3();
+const _mat = new THREE.Matrix4();
+const _o = new THREE.Object3D();
 
 export class Effects {
   constructor(scene) {
@@ -36,8 +39,13 @@ export class Effects {
       });
     this.tracerMatP = mkMat(0xffe07a);
     this.tracerMatE = mkMat(0xff6a3a);
-    this.tracerPoolP = [];
-    this.tracerPoolE = [];
+    // Fase 7: trazadoras instanciadas (2 draw calls en total, una por bando, en vez de uno por bala).
+    this.tracerMax = 192;
+    this.tracerP = null;
+    this.tracerE = null;
+    this.tracerSlotsP = [];
+    this.tracerSlotsE = [];
+    this.lowFx = false;
     this.debrisGeo = new THREE.TetrahedronGeometry(1, 0);
     this.debrisMat = new THREE.MeshBasicMaterial({ color: 0x2a2622 });
     this.debris = [];
@@ -62,6 +70,8 @@ export class Effects {
   }
 
   spawn({ pos, vel = [0, 0, 0], life = 0.6, size0 = 6, size1 = 16, color = 0xffffff, opacity = 1, additive = true, tex = 'glow', drag = 0, gravity = 0, fadePow = 1, rot = null, grow = 0.5, spin = 0 }) {
+    // Presupuesto de partículas en calidad baja: los mismos efectos con menos sprites vivos (menos draw calls).
+    if (this.lowFx && this.active.length >= 96) return null;
     const s = this._acquire(additive);
     const m = s.material;
     m.map = tex === 'cloud' ? cloudTexture(0) : tex === 'cloud1' ? cloudTexture(1) : tex === 'cloud2' ? cloudTexture(2) : tex === 'ring' ? ringTexture() : glowTexture();
@@ -76,29 +86,65 @@ export class Effects {
     return s;
   }
 
-  // ---------- Trazadoras ----------
-  acquireTracer(hostile) {
-    const pool = hostile ? this.tracerPoolE : this.tracerPoolP;
-    let m = pool.pop();
-    if (!m) m = new THREE.Mesh(this.tracerGeo, hostile ? this.tracerMatE : this.tracerMatP);
-    this.scene.add(m);
-    return m;
+  // ---------- Trazadoras (instanciadas) ----------
+  _initTracers(hostile) {
+    const inst = new THREE.InstancedMesh(this.tracerGeo, hostile ? this.tracerMatE : this.tracerMatP, this.tracerMax);
+    inst.name = hostile ? 'tracers-enemy' : 'tracers-player';
+    inst.frustumCulled = false;
+    inst.count = 0;
+    inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.scene.add(inst);
+    if (hostile) this.tracerE = inst;
+    else this.tracerP = inst;
   }
 
-  releaseTracer(mesh, hostile) {
-    this.scene.remove(mesh);
-    (hostile ? this.tracerPoolE : this.tracerPoolP).push(mesh);
+  /** Reserva una plaza de trazadora; el objeto devuelto es un identificador ligero. */
+  acquireTracer(hostile) {
+    if (hostile && !this.tracerE) this._initTracers(true);
+    if (!hostile && !this.tracerP) this._initTracers(false);
+    const slot = { hostile, active: true, pos: new THREE.Vector3(), quat: new THREE.Quaternion(), sx: 1, sz: 10 };
+    (hostile ? this.tracerSlotsE : this.tracerSlotsP).push(slot);
+    return slot;
+  }
+
+  releaseTracer(slot) {
+    if (slot) slot.active = false;
   }
 
   /** Coloca una trazadora entre dos puntos (cola -> cabeza). */
-  placeTracer(mesh, tail, head, width = 0.75) {
+  placeTracer(slot, tail, head, width = 0.75) {
+    if (!slot) return;
     _mid.copy(tail).add(head).multiplyScalar(0.5);
-    mesh.position.copy(_mid);
     _dir.copy(head).sub(tail);
     const len = _dir.length();
     if (len < 0.001) return;
-    mesh.lookAt(head);
-    mesh.scale.set(width, width, Math.max(8, Math.min(46, len * 1.35)));
+    _o.position.copy(_mid);
+    _o.lookAt(head);
+    slot.pos.copy(_mid);
+    slot.quat.copy(_o.quaternion);
+    slot.sx = width;
+    slot.sz = Math.max(8, Math.min(46, len * 1.35));
+  }
+
+  /** Vuelca las plazas activas en la matriz de instancias (una vez por fotograma). */
+  _flushTracers() {
+    for (const hostile of [false, true]) {
+      const inst = hostile ? this.tracerE : this.tracerP;
+      if (!inst) continue;
+      const slots = hostile ? this.tracerSlotsE : this.tracerSlotsP;
+      let n = 0;
+      for (let i = 0; i < slots.length && n < this.tracerMax; i++) {
+        const s = slots[i];
+        if (!s.active) continue;
+        _scale.set(s.sx, s.sx, s.sz);
+        _mat.compose(s.pos, s.quat, _scale);
+        inst.setMatrixAt(n++, _mat);
+        slots[n - 1] = s;
+      }
+      slots.length = n;
+      inst.count = n;
+      if (n > 0) inst.instanceMatrix.needsUpdate = true;
+    }
   }
 
   // ---------- Explosiones ----------
@@ -107,7 +153,8 @@ export class Effects {
     // destello inicial (contenido: se ve el fuego sin quemar la pantalla)
     this.spawn({ pos: p, life: 0.13, size0: 12 * scale, size1: 38 * scale, color: 0xffe2a4, opacity: 0.85 });
     // núcleo incandescente (muy corto, se ve desde lejos)
-    for (let i = 0; i < 4; i++) {
+    const nCore = this.lowFx ? 2 : 4;
+    for (let i = 0; i < nCore; i++) {
       const a = Math.random() * Math.PI * 2;
       this.spawn({
         pos: [p[0], p[1], p[2]],
@@ -122,7 +169,8 @@ export class Effects {
       });
     }
     // bola de fuego: muchos puffs medianos en vez de un disco gigante
-    for (let i = 0; i < 18; i++) {
+    const nFire = this.lowFx ? 9 : 18;
+    for (let i = 0; i < nFire; i++) {
       const a = Math.random() * Math.PI * 2;
       const b = rnd(-0.7, 1.0);
       const sp = rnd(9, 36) * scale;
@@ -139,7 +187,8 @@ export class Effects {
       });
     }
     // humo negro persistente
-    for (let i = 0; i < 16; i++) {
+    const nSmoke = this.lowFx ? 7 : 16;
+    for (let i = 0; i < nSmoke; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = rnd(3, 15) * scale;
       this.spawn({
@@ -157,10 +206,11 @@ export class Effects {
       });
     }
     // chispas y restos
-    this.sparks(pos, 0xffd27a, Math.round(10 * scale), 1.2 * scale);
+    this.sparks(pos, 0xffd27a, Math.round((this.lowFx ? 5 : 10) * scale), 1.2 * scale);
     this._debris(p, scale);
     // ascuas que salen despedidas y caen
-    for (let i = 0; i < 8; i++) {
+    const nEmber = this.lowFx ? 4 : 8;
+    for (let i = 0; i < nEmber; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = rnd(16, 46) * scale;
       this.spawn({
@@ -188,7 +238,7 @@ export class Effects {
   }
 
   _debris(p, scale) {
-    const n = 7;
+    const n = this.lowFx ? 4 : 7;
     for (let i = 0; i < n; i++) {
       let m = this.debrisPool.pop();
       if (!m) m = new THREE.Mesh(this.debrisGeo, this.debrisMat);
@@ -393,6 +443,7 @@ export class Effects {
       d.m.rotation.x += d.rx * dt;
       d.m.rotation.y += d.ry * dt;
     }
+    this._flushTracers();
     if (this.lightLife > 0) {
       this.lightLife -= dt;
       const f = Math.max(0, this.lightLife / this.lightMax);
@@ -412,6 +463,8 @@ export class Effects {
     scene.add(this.light);
     for (const p of this.active) scene.add(p.s);
     for (const d of this.debris) scene.add(d.m);
+    if (this.tracerP) scene.add(this.tracerP);
+    if (this.tracerE) scene.add(this.tracerE);
   }
 
   dispose() {
@@ -419,9 +472,13 @@ export class Effects {
     this.active.length = 0;
     for (const d of this.debris) this.scene.remove(d.m);
     this.debris.length = 0;
-    for (const m of [...this.tracerPoolP, ...this.tracerPoolE]) this.scene.remove(m);
-    this.tracerPoolP.length = 0;
-    this.tracerPoolE.length = 0;
+    for (const inst of [this.tracerP, this.tracerE]) {
+      if (inst) this.scene.remove(inst);
+    }
+    this.tracerP = null;
+    this.tracerE = null;
+    this.tracerSlotsP.length = 0;
+    this.tracerSlotsE.length = 0;
     this.tracerGeo.dispose();
     this.debrisGeo.dispose();
     this.debrisMat.dispose();
