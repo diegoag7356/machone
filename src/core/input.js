@@ -35,6 +35,7 @@ export class Input {
     this.touchStick = { x: 0, y: 0, active: false };
     this.touchAb = false;
     this.touchFire = false;
+    this.touchSens = 'normal';
     this.pressed = new Set();
     this.dragging = false;
     this.onPauseRequest = null;
@@ -155,8 +156,10 @@ export class Input {
     for (const c of YAW_LEFT) if (k.has(c)) yaw -= 1;
     for (const c of YAW_RIGHT) if (k.has(c)) yaw += 1;
     if (this.touchStick.active) {
-      pitch += -this.touchStick.y;
-      roll += this.touchStick.x;
+      // Sensibilidad del joystick táctil: suave 0.7, normal 1, rápida 1.35.
+      const ts = this.touchSens === 'suave' ? 0.7 : this.touchSens === 'rapida' ? 1.35 : 1;
+      pitch += -this.touchStick.y * ts;
+      roll += this.touchStick.x * ts;
       // El joystick táctil solo manda cabeceo y alabeo: el giro sale del banqueo, como en el resto de mandos.
     }
     let throttle = 0;

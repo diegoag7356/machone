@@ -93,7 +93,7 @@ export class GameAudio {
     nzFilt.frequency.value = 300;
     nzFilt.Q.value = 0.7;
     const nzGain = ctx.createGain();
-    nzGain.gain.value = 0;
+    nzGain.gain.value = 0.0;
     // viento: otro ruido, más agudo, según velocidad
     const wind = ctx.createBufferSource();
     wind.buffer = this.noiseBuf;
@@ -103,7 +103,7 @@ export class GameAudio {
     windFilt.frequency.value = 900;
     windFilt.Q.value = 0.4;
     const windGain = ctx.createGain();
-    windGain.gain.value = 0;
+    windGain.gain.value = 0.0;
     osc.connect(filt);
     osc2.connect(filt);
     filt.connect(g);
@@ -160,13 +160,13 @@ export class GameAudio {
     e.subGain.gain.setTargetAtTime(0.045 + throttle * 0.06 + (ab ? 0.145 : 0), t, 0.15);
     e.nzGain.gain.setTargetAtTime(0.012 + (ab ? 0.16 : 0) + throttle * 0.018, t, 0.12);
     e.nzFilt.frequency.setTargetAtTime(280 + (ab ? 980 : 0), t, 0.12);
-    // viento: sube con la velocidad
+    // viento: sube con la velocidad (más audible a alta velocidad, con más brillo)
     const sp = Math.max(0, Math.min(1.25, speedNorm));
-    e.windGain.gain.setTargetAtTime(0.008 + sp * sp * 0.065 + (ab ? 0.016 : 0), t, 0.2);
-    e.windFilt.frequency.setTargetAtTime(500 + sp * 1600 + (ab ? 400 : 0), t, 0.2);
+    e.windGain.gain.setTargetAtTime(0.01 + sp * sp * 0.1 + (ab ? 0.02 : 0), t, 0.2);
+    e.windFilt.frequency.setTargetAtTime(420 + sp * 2100 + (ab ? 500 : 0), t, 0.2);
   }
 
-  _noise(dur, freq, q, gain, type = 'bandpass', sweepTo = null) {
+  _noise(dur, freq, q, gain, type = 'bandpass', sweepTo = null, delay = 0) {
     if (!this.enabled) return;
     this.ensure();
     if (!this.ctx || !this.ctx.createBufferSource) return;
@@ -178,14 +178,18 @@ export class GameAudio {
     f.frequency.value = freq;
     f.Q.value = q;
     const g = ctx.createGain();
-    const t = ctx.currentTime;
-    g.gain.setValueAtTime(gain, t);
+    const t = ctx.currentTime + delay;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + 0.006);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + dur);
+    if (sweepTo) {
+      f.frequency.setValueAtTime(freq, t);
+      f.frequency.exponentialRampToValueAtTime(sweepTo, t + dur);
+    }
     src.connect(f);
     f.connect(g);
     g.connect(this.master);
-    src.start();
+    src.start(t);
     src.stop(t + dur + 0.05);
   }
 
@@ -200,7 +204,7 @@ export class GameAudio {
     o.frequency.setValueAtTime(freq, t);
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(gain, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
     o.connect(g);
@@ -232,14 +236,26 @@ export class GameAudio {
     this._noise(1.3, 500, 0.6, 0.26, 'bandpass', 2200);
     this._tone(240, 0.9, 0.08, 'sawtooth', 74);
     this._noise(0.18, 120, 0.7, 0.2, 'lowpass');
+    // Paso del misil: silbido que se acerca y se va alejando (efecto Doppler barato, sin bucles nuevos).
+    this.missilePass(0.55);
   }
 
-  explosion(scale = 1) {
+  /** Silbido de paso de un misil cerca del jugador, con retardo opcional en segundos. */
+  missilePass(delay = 0) {
+    this._noise(0.55, 2600, 2.2, 0.11, 'bandpass', 700, delay);
+    this._noise(0.35, 900, 1.4, 0.06, 'bandpass', 320, delay + 0.45);
+  }
+
+  explosion(scale = 1, delay = 0) {
     const d = Math.min(1.6, scale);
-    this._noise(1.1 * d, 220, 0.5, 0.62, 'lowpass', 55);
-    this._noise(0.25, 1600, 0.6, 0.28, 'bandpass');
-    this._tone(78, 0.6, 0.36, 'sine', 28);
-    this._tone(44, 0.9, 0.22, 'triangle', 22, 0.02);
+    // Explosiones pequeñas/lejanas (bots y remotos): llegan más tarde y más apagadas, como a distancia.
+    const far = scale <= 0.95;
+    const t0 = delay + (far ? 0.32 : 0);
+    const g = far ? 0.55 : 1;
+    this._noise(1.1 * d, far ? 150 : 220, 0.5, 0.62 * g, 'lowpass', 55, t0);
+    this._noise(0.25, far ? 900 : 1600, 0.6, 0.28 * g, 'bandpass', null, t0);
+    this._tone(78, 0.6, 0.36 * g, 'sine', 28, t0);
+    this._tone(44, 0.9, 0.22 * g, 'triangle', 22, t0 + 0.02);
   }
 
   hit() {
