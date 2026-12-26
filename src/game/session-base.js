@@ -53,6 +53,8 @@ export class Session {
     this.group = new THREE.Group();
     this.scene.add(this.group);
     this.effects = new Effects(this.scene);
+    // En calidad baja los efectos usan menos sprites (menos draw calls en combate).
+    this.effects.lowFx = !!(view && view.quality && view.quality.tier === 'baja');
 
     this.time = 0;
     this.elapsed = 0;
@@ -62,7 +64,7 @@ export class Session {
     this.vaporT = 0;
     this.sprayT = 0;
     this.dmgT = 0;
-    this.chasePos = new THREE.Vector3();
+    this.chasePos = new THREE.Vector3(0, 0, 0);
     this.chaseInit = false;
     this.notices = [];
     this.warnT = 0;
@@ -87,6 +89,8 @@ export class Session {
     this.missileGeo.rotateX(Math.PI / 2);
     this.missileMatP = new THREE.MeshBasicMaterial({ color: 0xfff0d0 });
     this.missileMatE = new THREE.MeshBasicMaterial({ color: 0xff8a5a });
+    // Un solo material de brillo para todos los misiles (antes se creaba uno por misil).
+    this.missileGlowMat = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffd9a0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
 
     this.buildPlayer();
     this.buildGates();
@@ -170,7 +174,7 @@ export class Session {
       const baseRadius = Number.isFinite(d.radio) ? d.radio : isFinish ? 32 : 28;
       const radius = isFinish ? Math.max(16, baseRadius) : Math.max(8, baseRadius);
       const g = new THREE.Group();
-      const mat = new THREE.MeshBasicMaterial({ color: isFinish ? 0x6dffa6 : 0xff5a2a, toneMapped: true });
+      const mat = new THREE.MeshBasicMaterial({ color: isFinish ? 0x6dffaf : 0xff5a2a, toneMapped: true });
       const ring = new THREE.Mesh(gateGeo(radius, isFinish), mat);
       g.add(ring);
       // 4 balizas fusionadas en un solo mesh (material compartido, sin sprites)
@@ -521,6 +525,8 @@ export class Session {
     const c = this.world.carrier;
     const la = this.world.carrierObj.launch;
     this.launchT += dt;
+    // Golpe de viento al salir disparado de la catapulta (una sola vez).
+    if (this.launchT <= dt * 1.5 && this.audio.whoosh) this.audio.whoosh();
     const dur = 2.2;
     const u = clamp(this.launchT / dur, 0, 1);
     const ease = u * u * (3 - 2 * u) * 0.4 + u * 0.6;
@@ -722,8 +728,7 @@ export class Session {
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
     this.group.add(mesh);
     this.effects.sparks(pos, ownerKind === 'player' ? 0xffe0a0 : 0xff9a6a, 5, 1.3);
-    const glowMat = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffd9a0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-    const glow = new THREE.Sprite(glowMat);
+    const glow = new THREE.Sprite(this.missileGlowMat);
     glow.scale.set(16, 16, 1);
     glow.position.copy(pos);
     this.group.add(glow);
@@ -745,7 +750,6 @@ export class Session {
       beep: 0.25,
       mesh,
       glow,
-      glowMat,
       decoyCheck: 0,
     });
   }
@@ -952,7 +956,6 @@ export class Session {
     const m = this.missiles[i];
     this.group.remove(m.mesh);
     this.group.remove(m.glow);
-    m.glowMat.dispose();
     this.missiles.splice(i, 1);
   }
 
