@@ -167,7 +167,8 @@ export class VisorScene {
     const dir = ringDir(r).clone();
     this.fly.yaw = Math.atan2(-dir.x, -dir.z);
     this.fly.pitch = clamp(Math.asin(clamp(dir.y, -1, 1)), -1.45, 1.45);
-    this.fly.pos.fromArray(r.pos).addScaledVector(dir, -Math.min(150, Math.max(65, r.radio * 2.4)));
+    // Distancia proporcional al radio: el anillo se ve grande pero no se come la pantalla.
+    this.fly.pos.fromArray(r.pos).addScaledVector(dir, -Math.min(170, Math.max(85, r.radio * 3.4)));
     this.fly.pos.y += 5;
     this.clampFly();
     return r;
@@ -221,7 +222,7 @@ export class VisorScene {
       g.add(inner);
       const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: ringLabelTexture(i + 1), transparent: true, depthWrite: false }));
       label.scale.set(26, 26, 1);
-      label.position.set(0, r.radio + 18, 0);
+      label.position.set(0, r.radio + Math.max(6, r.radio * 0.35), 0);
       g.add(label);
       g.position.fromArray(r.pos);
       g.quaternion.fromArray(r.rot);
@@ -410,6 +411,17 @@ export class VisorScene {
       if (Math.abs(cam.fov - 62) > 0.01) {
         cam.fov = 62;
         cam.updateProjectionMatrix();
+      }
+    }
+    // Etiquetas de anillo con tamaño aparente constante y acotado (legibles sin tapar la vista).
+    if (this.ringGroup) {
+      const k = 2 * Math.tan((cam.fov * Math.PI / 180) / 2);
+      for (const g of this.ringGroup.children) {
+        const label = g.children[g.children.length - 1];
+        if (!label || !label.isSprite) continue;
+        const d = cam.position.distanceTo(g.position);
+        const sz = clamp(d * k * 0.075, 3, 46);
+        label.scale.set(sz, sz, 1);
       }
     }
     if (this.plane) {
